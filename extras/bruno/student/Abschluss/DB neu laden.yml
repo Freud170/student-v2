@@ -18,6 +18,7 @@ runtime:
             bru.setVar('putUrl', '');
             bru.setVar('putEtag', '');
             bru.setVar('putSnapshot', '');
+            bru.setVar('deleteUrl', '');
         }
   assertions:
     - expression: res.status

@@ -1,0 +1,22 @@
+info:
+  name: Nicht-vorhandene ID 999999 loeschen
+  type: http
+  seq: 6
+
+http:
+  method: DELETE
+  url: "{{restUrl}}/999999"
+  auth:
+    type: bearer
+    token: "{{adminToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

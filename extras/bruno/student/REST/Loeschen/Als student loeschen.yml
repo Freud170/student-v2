@@ -1,0 +1,22 @@
+info:
+  name: Als student loeschen
+  type: http
+  seq: 2
+
+http:
+  method: DELETE
+  url: "{{deleteUrl}}"
+  auth:
+    type: bearer
+    token: "{{studentToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false
