@@ -100,6 +100,19 @@ export class StudentRepository {
         });
     }
 
+    /**
+     * Loescht einen Studierenden; Adresse und Pruefungsleistungen entfernt die Datenbank
+     * per ON DELETE CASCADE (create-table.sql). Ein einzelnes DELETE braucht keine Transaktion.
+     * @returns true, falls ein Datensatz geloescht wurde, sonst false
+     */
+    async delete(id: number): Promise<boolean> {
+        const [row] = await this.#db
+            .delete(studentTable)
+            .where(eq(studentTable.id, id))
+            .returning({ id: studentTable.id });
+        return row !== undefined;
+    }
+
     /** Gibt es diesen Wert bereits? Beim Aendern die eigene ID ausschliessen. */
     async existsBy(spalte: UniqueSpalte, wert: string, eigeneId?: number): Promise<boolean> {
         const [row] = await this.#db
