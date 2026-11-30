@@ -30,7 +30,7 @@ const createLocation = (requestUrl: string, id: number): string => {
 
 // Authentifizierung und Rollenpruefung laufen vor Body-Validierung und Service-Aufruf.
 export const createStudentWriteRouter = (
-    service: Pick<StudentWriteService, 'create' | 'update'>,
+    service: Pick<StudentWriteService, 'create' | 'delete' | 'update'>,
     rolesRequired: RolesRequired,
 ): Hono => {
     const router = new Hono();
@@ -72,6 +72,16 @@ export const createStudentWriteRouter = (
         // Der Service validiert ID, Version und den vollstaendigen Body.
         const neueVersion = await service.update(Number(id), requestBody, version);
         c.header('ETag', `"${neueVersion}"`);
+        return c.body(null, NO_CONTENT);
+    });
+
+    // Loeschen nur als admin, z.B. DELETE /rest/50. Wie im Beispiel der Vorlesung immer 204:
+    // DELETE ist idempotent, auch eine unbekannte oder ungueltige ID ist kein Fehler.
+    router.delete('/:id', rolesRequired('admin'), async (c) => {
+        const id = c.req.param('id');
+        if (/^\d+$/u.test(id)) {
+            await service.delete(Number(id));
+        }
         return c.body(null, NO_CONTENT);
     });
 

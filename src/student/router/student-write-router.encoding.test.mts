@@ -25,6 +25,7 @@ const body = JSON.stringify(daten);
 const setup = (role = 'student') => {
     const service = {
         create: vi.fn<StudentWriteService['create']>().mockResolvedValue(1),
+        delete: vi.fn<StudentWriteService['delete']>().mockResolvedValue(true),
         update: vi.fn<StudentWriteService['update']>().mockResolvedValue(1),
     };
     const verifier = {

@@ -27,6 +27,7 @@ const studentNeu = {
 const setup = (role = 'admin') => {
     const service = {
         create: vi.fn<StudentWriteService['create']>().mockResolvedValue(NEUE_ID),
+        delete: vi.fn<StudentWriteService['delete']>().mockResolvedValue(true),
         update: vi.fn<StudentWriteService['update']>(),
     };
     const verifier = {
