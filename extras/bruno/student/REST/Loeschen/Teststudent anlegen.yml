@@ -1,0 +1,49 @@
+info:
+  name: Teststudent anlegen
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{restUrl}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+  auth:
+    type: bearer
+    token: "{{adminToken}}"
+  body:
+    type: json
+    data: |-
+      {
+          "matrikelnummer": "777780",
+          "nachname": "Neu",
+          "vorname": "Lea",
+          "email": "delete.bruno@h-ka.de",
+          "username": "delete-bruno",
+          "adresse": {
+              "plz": "53111",
+              "ort": "Bonn"
+          },
+          "pruefungsleistungen": []
+      }
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar('deleteUrl', '');
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+            bru.setVar('deleteUrl', res.getHeader('location'));
+        }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

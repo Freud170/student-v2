@@ -1,0 +1,24 @@
+info:
+  name: Als admin loeschen
+  type: http
+  seq: 4
+
+http:
+  method: DELETE
+  url: "{{deleteUrl}}"
+  auth:
+    type: bearer
+    token: "{{adminToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+    - expression: res.body
+      operator: isEmpty
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

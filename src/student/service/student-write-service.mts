@@ -19,11 +19,17 @@ const UNIQUE_SPALTEN: readonly UniqueSpalte[] = ['matrikelnummer', 'email', 'use
 /** Validierung und Geschaeftslogik fuer Schreibzugriffe auf das Student-Aggregate. */
 export class StudentWriteService {
     readonly #logger: Logger;
-    readonly #repository: Pick<StudentRepository, 'create' | 'existsBy' | 'findById' | 'update'>;
+    readonly #repository: Pick<
+        StudentRepository,
+        'create' | 'delete' | 'existsBy' | 'findById' | 'update'
+    >;
 
     public constructor(
         logger: Logger,
-        repository: Pick<StudentRepository, 'create' | 'existsBy' | 'findById' | 'update'>,
+        repository: Pick<
+            StudentRepository,
+            'create' | 'delete' | 'existsBy' | 'findById' | 'update'
+        >,
     ) {
         this.#logger = logger;
         this.#repository = repository;
@@ -91,6 +97,21 @@ export class StudentWriteService {
         }
         this.#logger.debug('update: id=%d, version=%d', id, neueVersion);
         return neueVersion;
+    }
+
+    /**
+     * Loescht einen Studierenden. Ungueltige oder unbekannte IDs sind kein Fehler, weil
+     * DELETE idempotent ist (wie im Beispiel der Vorlesung).
+     * @returns true, falls ein Studierender geloescht wurde, sonst false
+     */
+    async delete(id: number): Promise<boolean> {
+        this.#logger.debug('delete: id=%d', id);
+        if (!StudentIdSchema.safeParse(id).success) {
+            return false;
+        }
+        const geloescht = await this.#repository.delete(id);
+        this.#logger.debug('delete: id=%d, geloescht=%s', id, geloescht);
+        return geloescht;
     }
 
     async #checkUnique(studentNeu: StudentNeu, eigeneId?: number): Promise<void> {

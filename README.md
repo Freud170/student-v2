@@ -358,6 +358,7 @@ beendet und die Testcontainer entfernt. Die RC1-Datenbank wurde nicht gestartet.
 |---|---|
 | `POST /rest` | Client-Rolle `admin` oder `student` |
 | `PUT /rest/:id` | Client-Rolle `admin` oder `student` |
+| `DELETE /rest/:id` | Client-Rolle `admin` |
 | `QUERY /dev/db_populate` | Client-Rolle `admin`; nur mit `populate = true` |
 | GET/HEAD fuer `/`, `/rest`, `/rest/:id` und Health | Oeffentlich |
 | CORS-Preflight mit OPTIONS | Kein Token erforderlich |
@@ -537,6 +538,7 @@ werden explizit an die Router und Services uebergeben.
 | `GET /rest?nachname=…` | 200 mit Liste der Treffer; ohne Parameter alle; keine Treffer oder ungueltige Parameter: 404 |
 | `POST /rest` | `admin` oder `student`; 201 mit `Location`-Header (ohne Body); ungueltige Daten oder vergebene Matrikelnummer/Email/Username: 422; kein JSON: 400 |
 | `PUT /rest/:id` | `admin` oder `student`; 204 mit neuem `ETag` (ohne Body); fehlendes `If-Match`: 428; ungueltige oder nicht aktuelle Version: 412; unbekannte/ungueltige ID: 404; ungueltige Daten oder Duplikate: 422; kein JSON: 400 |
+| `DELETE /rest/:id` | nur `admin`; immer 204 ohne Body, auch fuer unbekannte oder ungueltige IDs (idempotent); ohne Token 401, als `student` 403 |
 | `GET /health/liveness` | Status 200 mit `{"status":"up"}` |
 | `GET /health/readiness` | `SELECT 1` erfolgreich: 200 mit `{"status":"up"}`; DB-Fehler: 503 mit `{"status":"down"}` |
 | `HEAD /`, `HEAD /rest` | Dieselben Statuscodes und Header, ohne Response-Body |
@@ -554,7 +556,10 @@ ein schwaches `W/"0"`; sendet ein Client das zurück (z.B. ein Browser), gibt es
 statt 304. Für Tests mit Bruno und Vitest (`If-None-Match: "0"`) spielt das keine
 Rolle. Fuer PUT einen starken ETag aus einem GET mit `Accept-Encoding: identity`
 verwenden; ein schwacher ETag wird als `If-Match` mit 412 abgelehnt.
-Paging, DELETE und GraphQL folgen mit den jeweiligen Funktionen. `Student` bleibt das
+**Loeschen mit DELETE:** Wie im Beispiel der Vorlesung antwortet `DELETE /rest/:id`
+immer mit 204, weil DELETE idempotent ist. Das Repository loescht nur die Zeile in
+`student`; Adresse und Pruefungsleistungen entfernt PostgreSQL per `ON DELETE CASCADE`.
+Paging und GraphQL folgen mit den jeweiligen Funktionen. `Student` bleibt das
 zentrale Aggregate mit Adresse (1:1) und Pruefungsleistungen (1:N).
 
 **Neuanlegen mit POST:** Der Request-Body wird mit Zod geprueft
@@ -807,7 +812,9 @@ senden vorbereitete komprimierte Bytes des gueltigen PUT-Bodies als Buffer.
 POST und PUT mit `Content-Encoding: identity` bleiben erfolgreich. Abschluss
 leert nach dem DB-Reset auch die PUT-Laufzeitvariablen. Fuer Einzelpruefungen
 zuerst Anmeldung, Testdatenreset und die vorbereitenden Requests ausfuehren.
-DELETE und GraphQL folgen mit den jeweiligen Funktionen.
+`REST/Loeschen` legt einen eigenen Teststudenten 777780 an (URL in `deleteUrl`) und
+prueft 403 als `student`, 401 ohne Token, 204 als `admin`, danach 404 beim Lesen
+sowie 204 fuer eine unbekannte ID. GraphQL folgt mit der Funktion.
 
 ## Abhängigkeiten und Sicherheitslücken
 
@@ -934,6 +941,11 @@ dadurch erlaubt. Diese Vorpruefung ersetzt keine Datenbank-Constraints.
 Der atomare Versionsvergleich im Repository entscheidet ueber das Schreiben;
 bei einem Konflikt erfolgt keine automatische Wiederholung. Service-Tests
 pruefen diese Faelle mit ersetztem Repository, ohne externe Dienste.
+
+DELETE (#33) ist auf die Client-Rolle `admin` beschraenkt und liefert immer 204;
+Adresse und Leistungen loescht PostgreSQL per Kaskade. Unit-, Integrations- und
+Bruno-Tests pruefen Loeschen, Idempotenz sowie 401/403. Als naechstes folgt
+GraphQL mit GraphQL Yoga (#34, #35).
 
 ## Team
 

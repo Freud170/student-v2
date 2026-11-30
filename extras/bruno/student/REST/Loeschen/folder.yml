@@ -1,0 +1,14 @@
+info:
+  name: Loeschen
+  type: folder
+  seq: 5
+
+request:
+  auth: inherit
+
+docs:
+  content: >-
+    In Reihenfolge ausfuehren, nach "Keycloak > Token admin" und "Token student".
+    Eigener Teststudent 777780; seine URL kommt zur Laufzeit aus dem Location-Header.
+    Nur admin darf loeschen; DELETE liefert auch fuer unbekannte IDs 204 (idempotent).
+  type: text/markdown

@@ -6,7 +6,7 @@ const MAX_AGE = 86_400;
 export const getCorsOptions = (config: Config['cors']): Parameters<typeof cors>[0] => {
     return {
         origin: config.origins,
-        allowMethods: ['GET', 'HEAD', 'POST', 'PUT'],
+        allowMethods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE'],
         allowHeaders: [
             'Accept',
             'Content-Type',

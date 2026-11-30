@@ -32,6 +32,7 @@ const gespeichert: Student = {
 const setup = (role = 'admin') => {
     const repository = {
         create: vi.fn<StudentRepository['create']>(),
+        delete: vi.fn<StudentRepository['delete']>(),
         existsBy: vi.fn<StudentRepository['existsBy']>().mockResolvedValue(false),
         findById: vi.fn<StudentRepository['findById']>().mockResolvedValue(gespeichert),
         update: vi.fn<StudentRepository['update']>().mockResolvedValue(1),
