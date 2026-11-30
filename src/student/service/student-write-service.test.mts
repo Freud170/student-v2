@@ -23,6 +23,7 @@ const studentNeu: StudentNeu = {
 const setup = () => {
     const repository = {
         create: vi.fn<StudentRepository['create']>().mockResolvedValue(NEUE_ID),
+        delete: vi.fn<StudentRepository['delete']>(),
         existsBy: vi.fn<StudentRepository['existsBy']>().mockResolvedValue(false),
         findById: vi.fn<StudentRepository['findById']>(),
         update: vi.fn<StudentRepository['update']>(),
