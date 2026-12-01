@@ -1,0 +1,32 @@
+info:
+  name: Studenten mit Nachnamen
+  type: graphql
+  seq: 4
+
+graphql:
+  method: POST
+  url: "{{graphqlUrl}}"
+  body:
+    query: |-
+      {
+        studenten(input: { nachname: "muster" }) {
+          nachname
+          vorname
+        }
+      }
+  auth:
+    type: none
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.data.studenten
+      operator: length
+      value: "2"
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

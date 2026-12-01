@@ -1,0 +1,31 @@
+info:
+  name: Studenten mit Emailadresse
+  type: graphql
+  seq: 5
+
+graphql:
+  method: POST
+  url: "{{graphqlUrl}}"
+  body:
+    query: |-
+      {
+        studenten(input: { email: "erika.musterfrau@h-ka.de" }) {
+          vorname
+        }
+      }
+  auth:
+    type: none
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.data.studenten[0].vorname
+      operator: eq
+      value: Erika
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

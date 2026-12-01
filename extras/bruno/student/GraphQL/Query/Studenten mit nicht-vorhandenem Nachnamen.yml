@@ -1,0 +1,31 @@
+info:
+  name: Studenten mit nicht-vorhandenem Nachnamen
+  type: graphql
+  seq: 6
+
+graphql:
+  method: POST
+  url: "{{graphqlUrl}}"
+  body:
+    query: |-
+      {
+        studenten(input: { nachname: "xyz" }) {
+          id
+        }
+      }
+  auth:
+    type: none
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.errors[0].extensions.code
+      operator: eq
+      value: BAD_USER_INPUT
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false
