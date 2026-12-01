@@ -6,6 +6,7 @@ import { compress } from 'hono/compress';
 import { cors } from 'hono/cors';
 import { createDevRouter } from './config/dev/dev-router.mts';
 import { createErrorHandler } from './error-handler.mts';
+import { createGraphqlRouter } from './student/graphql/graphql-router.mts';
 import { createHealthRouter } from './admin/health-router.mts';
 import { createRootRouter } from './root-router.mts';
 import { createStudentRouter } from './student/router/student-router.mts';
@@ -35,6 +36,8 @@ export const createApp = ({
     app.route('/', createRootRouter());
     app.route('/rest', createStudentRouter(studentService));
     app.route('/rest', createStudentWriteRouter(studentWriteService, rolesRequired));
+    // GraphQL mit Yoga unter POST /graphql
+    app.route('/', createGraphqlRouter(studentService));
     app.route('/health', createHealthRouter(database.check, logger.child({ module: 'health' })));
     // Nur in der Entwicklung, d.h. mit "populate = true" in config.toml
     if (config.db.populate) {

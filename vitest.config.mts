@@ -11,6 +11,14 @@ export default defineConfig({
     test: {
         environment: 'node',
         pool: 'threads',
+        server: {
+            deps: {
+                // graphql hat eine eigene Entwicklungsfassung (Export-Bedingung "development").
+                // Vitest loest unseren Code damit auf, Node laedt graphql-yoga ohne sie:
+                // zwei GraphQLError-Klassen. Yoga ueber Vitest laden -> dieselbe Fassung.
+                inline: ['graphql-yoga', /@graphql-tools\//u],
+            },
+        },
         projects: [
             {
                 // Gemeinsame Einstellungen (environment, pool) von oben uebernehmen
