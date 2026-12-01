@@ -1,0 +1,33 @@
+info:
+  name: Student mit nicht-vorhandener ID 999999
+  type: graphql
+  seq: 2
+
+graphql:
+  method: POST
+  url: "{{graphqlUrl}}"
+  body:
+    query: |-
+      {
+        student(id: "999999") {
+          id
+        }
+      }
+  auth:
+    type: none
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.data
+      operator: isNull
+    - expression: res.body.errors[0].extensions.code
+      operator: eq
+      value: BAD_USER_INPUT
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

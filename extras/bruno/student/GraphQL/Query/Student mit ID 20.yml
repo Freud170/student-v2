@@ -1,0 +1,49 @@
+info:
+  name: Student mit ID 20
+  type: graphql
+  seq: 1
+
+graphql:
+  method: POST
+  url: "{{graphqlUrl}}"
+  body:
+    query: |-
+      {
+        student(id: "20") {
+          id
+          version
+          matrikelnummer
+          nachname
+          vorname
+          email
+          username
+          adresse {
+            plz
+            ort
+          }
+          pruefungsleistungen {
+            modul
+            note
+            semester
+          }
+        }
+      }
+  auth:
+    type: none
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.data.student.nachname
+      operator: eq
+      value: Musterfrau
+    - expression: res.body.data.student.adresse.ort
+      operator: eq
+      value: Karlsruhe
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

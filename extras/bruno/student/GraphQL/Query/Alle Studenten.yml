@@ -1,0 +1,33 @@
+info:
+  name: Alle Studenten
+  type: graphql
+  seq: 3
+
+graphql:
+  method: POST
+  url: "{{graphqlUrl}}"
+  body:
+    query: |-
+      {
+        studenten {
+          id
+          nachname
+        }
+      }
+  auth:
+    type: none
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.data.studenten
+      operator: isArray
+    - expression: res.body.errors
+      operator: isUndefined
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

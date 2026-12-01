@@ -559,8 +559,28 @@ verwenden; ein schwacher ETag wird als `If-Match` mit 412 abgelehnt.
 **Loeschen mit DELETE:** Wie im Beispiel der Vorlesung antwortet `DELETE /rest/:id`
 immer mit 204, weil DELETE idempotent ist. Das Repository loescht nur die Zeile in
 `student`; Adresse und Pruefungsleistungen entfernt PostgreSQL per `ON DELETE CASCADE`.
-Paging und GraphQL folgen mit den jeweiligen Funktionen. `Student` bleibt das
+Paging folgt mit der Funktion. `Student` bleibt das
 zentrale Aggregate mit Adresse (1:1) und Pruefungsleistungen (1:N).
+
+**GraphQL** (`src/student/graphql/`, GraphQL Yoga wie im Beispiel der Vorlesung): Ein
+Endpunkt `POST /graphql`; der Client waehlt die Felder selbst. Lesen ist wie bei REST
+ohne Token moeglich:
+
+```graphql
+{
+  student(id: "20") { id nachname adresse { ort } pruefungsleistungen { modul note } }
+  studenten(input: { nachname: "muster" }) { id vorname }
+}
+```
+
+Das Schema (`schema.mts`) definiert `Student`, `Adresse`, `Pruefungsleistung` (Note als
+`Float`) und `SuchparameterInput` mit denselben Feldern wie die REST-Suche. Die Resolver
+(`query-handler.mts`) nutzen `StudentService` und `toStudentDTO`. Auch Fehler kommen
+mit Status 200 und stehen unter `errors`: eine unbekannte oder ungueltige ID und keine
+Treffer liefern `extensions.code = BAD_USER_INPUT`; andere Fehler maskiert Yoga ohne
+interne Details. In Vitest laedt `server.deps.inline` auch Yoga ueber Vitest, weil
+`graphql` sonst in zwei Fassungen (Export-Bedingung `development`) mit verschiedenen
+`GraphQLError`-Klassen geladen wuerde. Mutationen folgen mit #35.
 
 **Neuanlegen mit POST:** Der Request-Body wird mit Zod geprueft
 (`src/student/validation/student-validation.mts`, unbekannte Felder werden abgelehnt):
@@ -780,7 +800,7 @@ Die ausgefuellte Test-`.env` einmal nach `extras/bruno/student/.env` kopieren
 In der App die Collection ueber *Open Collection* oeffnen und das vorhandene
 `src/config/tls/certificate.crt` als CA verwenden; TLS-Pruefung aktiviert lassen.
 Die Reihenfolge fuer einen vollstaendigen Lauf ist:
-**Keycloak → Dev → Health → REST → Security → Abschluss**.
+**Keycloak → Dev → Health → REST → GraphQL → Security → Abschluss**.
 Die beiden Token-Anfragen setzen nur Laufzeitvariablen mit `bru.setVar`.
 Die POST-Anfragen unter `Neu anlegen` erben das Admin-Token; die Security-Anfragen pruefen zusaetzlich `student`
 sowie fehlende und ungueltige Tokens. Abschluss stellt die CSV-Fixtures wieder
@@ -814,7 +834,8 @@ leert nach dem DB-Reset auch die PUT-Laufzeitvariablen. Fuer Einzelpruefungen
 zuerst Anmeldung, Testdatenreset und die vorbereitenden Requests ausfuehren.
 `REST/Loeschen` legt einen eigenen Teststudenten 777780 an (URL in `deleteUrl`) und
 prueft 403 als `student`, 401 ohne Token, 204 als `admin`, danach 404 beim Lesen
-sowie 204 fuer eine unbekannte ID. GraphQL folgt mit der Funktion.
+sowie 204 fuer eine unbekannte ID. `GraphQL/Query` liest Studierende per ID und Suche
+(ohne Token) und prueft `BAD_USER_INPUT` bei unbekannter ID bzw. ohne Treffer.
 
 ## Abhängigkeiten und Sicherheitslücken
 
@@ -944,8 +965,11 @@ pruefen diese Faelle mit ersetztem Repository, ohne externe Dienste.
 
 DELETE (#33) ist auf die Client-Rolle `admin` beschraenkt und liefert immer 204;
 Adresse und Leistungen loescht PostgreSQL per Kaskade. Unit-, Integrations- und
-Bruno-Tests pruefen Loeschen, Idempotenz sowie 401/403. Als naechstes folgt
-GraphQL mit GraphQL Yoga (#34, #35).
+Bruno-Tests pruefen Loeschen, Idempotenz sowie 401/403.
+
+GraphQL-Queries mit GraphQL Yoga (#34) lesen Studierende per ID und Suche unter
+`POST /graphql`; Unit-, Integrations- und Bruno-Tests decken Treffer, Felder und
+`BAD_USER_INPUT` ab. Als naechstes folgen die GraphQL-Mutationen (#35).
 
 ## Team
 
