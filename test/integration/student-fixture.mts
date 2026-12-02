@@ -3,7 +3,7 @@ import { inject } from 'vitest';
 import { restURL } from './constants.mts';
 
 // Eigene Aggregate statt gemeinsam gelesener CSV-Fixtures; keine Treffer fuer Suchtests.
-// PUT verwendet 66xxxx, Encoding 67xxxx, Repository-Tests 68xxxx und DELETE 69xxxx.
+// PUT verwendet 66xxxx, Encoding 67xxxx, Repository-Tests 68xxxx, DELETE 69xxxx und GraphQL 71xxxx.
 export const createStudentFixture = async (matrikelnummer: string) => {
     const daten: StudentNeu = {
         matrikelnummer,
