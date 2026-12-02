@@ -1,23 +1,45 @@
 // GraphQL mit Yoga in Hono, wie graphql-app.mts im Beispiel der Vorlesung:
 // POST /graphql reicht den Request an den Yoga-Server weiter.
 
+import { type MutationService, createMutationHandlers } from './mutation-handler.mts';
 import { createSchema, createYoga } from 'graphql-yoga';
 import { Hono } from 'hono';
+import { type RoleCheck } from '../../security/roles-required.mts';
 import { type StudentService } from '../service/student-service.mts';
 import { type Suchparameter } from '../service/suchparameter.mts';
 import { createQueryHandlers } from './query-handler.mts';
 import { typeDefs } from './schema.mts';
 
-export const createGraphqlRouter = (service: Pick<StudentService, 'find' | 'findById'>): Hono => {
-    const queries = createQueryHandlers(service);
+// Yoga stellt jedem Resolver als 3. Argument den Kontext mit dem HTTP-Request bereit
+type Context = { request: Request };
+const authorization = ({ request }: Context) => request.headers.get('Authorization') ?? undefined;
 
-    // Resolver: zu jedem Feld von "Query" im Schema die Funktion, die es berechnet.
-    // Das 2. Argument enthaelt die Argumente der Abfrage, z.B. { id: "1" }.
+export const createGraphqlRouter = (
+    service: Pick<StudentService, 'find' | 'findById'>,
+    writeService: MutationService,
+    checkRoles: RoleCheck,
+): Hono => {
+    const queries = createQueryHandlers(service);
+    const mutations = createMutationHandlers(writeService, checkRoles);
+
+    // Resolver: zu jedem Feld von "Query" und "Mutation" im Schema die Funktion, die es
+    // berechnet. Das 2. Argument enthaelt die Argumente der Abfrage, z.B. { id: "1" }.
     const resolvers = {
         Query: {
             student: (_: unknown, { id }: { id: string }) => queries.student(id),
             studenten: (_: unknown, { input }: { input?: Suchparameter | null }) =>
                 queries.studenten(input),
+        },
+        Mutation: {
+            create: (_: unknown, { input }: { input: unknown }, context: Context) =>
+                mutations.create(input, authorization(context)),
+            update: (
+                _: unknown,
+                args: { id: string; version: number; input: unknown },
+                context: Context,
+            ) => mutations.update(args, authorization(context)),
+            delete: (_: unknown, { id }: { id: string }, context: Context) =>
+                mutations.delete(id, authorization(context)),
         },
     };
 

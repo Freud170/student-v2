@@ -25,6 +25,7 @@ export const createApp = ({
     database,
     dbPopulate,
     rolesRequired,
+    roleCheck,
 }: Container): Hono => {
     const app = new Hono();
     const httpLogger = logger.child({ module: 'http' });
@@ -37,7 +38,7 @@ export const createApp = ({
     app.route('/rest', createStudentRouter(studentService));
     app.route('/rest', createStudentWriteRouter(studentWriteService, rolesRequired));
     // GraphQL mit Yoga unter POST /graphql
-    app.route('/', createGraphqlRouter(studentService));
+    app.route('/', createGraphqlRouter(studentService, studentWriteService, roleCheck));
     app.route('/health', createHealthRouter(database.check, logger.child({ module: 'health' })));
     // Nur in der Entwicklung, d.h. mit "populate = true" in config.toml
     if (config.db.populate) {

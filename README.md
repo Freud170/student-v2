@@ -359,6 +359,8 @@ beendet und die Testcontainer entfernt. Die RC1-Datenbank wurde nicht gestartet.
 | `POST /rest` | Client-Rolle `admin` oder `student` |
 | `PUT /rest/:id` | Client-Rolle `admin` oder `student` |
 | `DELETE /rest/:id` | Client-Rolle `admin` |
+| GraphQL-Mutationen `create`/`update` | Client-Rolle `admin` oder `student` |
+| GraphQL-Mutation `delete` | Client-Rolle `admin` |
 | `QUERY /dev/db_populate` | Client-Rolle `admin`; nur mit `populate = true` |
 | GET/HEAD fuer `/`, `/rest`, `/rest/:id` und Health | Oeffentlich |
 | CORS-Preflight mit OPTIONS | Kein Token erforderlich |
@@ -580,7 +582,17 @@ mit Status 200 und stehen unter `errors`: eine unbekannte oder ungueltige ID und
 Treffer liefern `extensions.code = BAD_USER_INPUT`; andere Fehler maskiert Yoga ohne
 interne Details. In Vitest laedt `server.deps.inline` auch Yoga ueber Vitest, weil
 `graphql` sonst in zwei Fassungen (Export-Bedingung `development`) mit verschiedenen
-`GraphQLError`-Klassen geladen wuerde. Mutationen folgen mit #35.
+`GraphQLError`-Klassen geladen wuerde.
+
+**Mutationen** (`mutation-handler.mts`) mit `Authorization: Bearer <Access-Token>`:
+`create(input: StudentInput!) { id }`, `update(id, version, input) { version }` und
+`delete(id) { success }`. Sie nutzen den `StudentWriteService` und dieselbe Rollenpruefung
+wie REST (`createRoleCheck` in `src/security/roles-required.mts`). `update` uebergibt
+die Version wie einen `If-Match`-Header. Fehler: ohne gueltiges Token
+`UNAUTHENTICATED`, fehlende Rolle `FORBIDDEN`; ungueltige Daten, Duplikate, unbekannte
+ID und veraltete Version `BAD_USER_INPUT` (`src/student/graphql/errors.mts`).
+GraphQL ist fuer die Abgabe nicht mehr erforderlich, wurde mit Zustimmung des Profs
+aber vollstaendig umgesetzt.
 
 **Neuanlegen mit POST:** Der Request-Body wird mit Zod geprueft
 (`src/student/validation/student-validation.mts`, unbekannte Felder werden abgelehnt):
@@ -836,6 +848,8 @@ zuerst Anmeldung, Testdatenreset und die vorbereitenden Requests ausfuehren.
 prueft 403 als `student`, 401 ohne Token, 204 als `admin`, danach 404 beim Lesen
 sowie 204 fuer eine unbekannte ID. `GraphQL/Query` liest Studierende per ID und Suche
 (ohne Token) und prueft `BAD_USER_INPUT` bei unbekannter ID bzw. ohne Treffer.
+`GraphQL/Mutation` legt Teststudent 777781 an (ID in `gqlId`), aendert und loescht ihn
+und prueft `UNAUTHENTICATED`, `FORBIDDEN` sowie `BAD_USER_INPUT`.
 
 ## Abhängigkeiten und Sicherheitslücken
 
@@ -969,7 +983,8 @@ Bruno-Tests pruefen Loeschen, Idempotenz sowie 401/403.
 
 GraphQL-Queries mit GraphQL Yoga (#34) lesen Studierende per ID und Suche unter
 `POST /graphql`; Unit-, Integrations- und Bruno-Tests decken Treffer, Felder und
-`BAD_USER_INPUT` ab. Als naechstes folgen die GraphQL-Mutationen (#35).
+`BAD_USER_INPUT` ab. GraphQL-Mutationen fuer Anlegen, Aendern und Loeschen mit Rollenpruefung
+sind umgesetzt (#35); Unit- und Integrationstests pruefen Rollen und Fehlercodes.
 
 ## Team
 

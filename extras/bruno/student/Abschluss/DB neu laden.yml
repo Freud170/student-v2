@@ -19,6 +19,7 @@ runtime:
             bru.setVar('putEtag', '');
             bru.setVar('putSnapshot', '');
             bru.setVar('deleteUrl', '');
+            bru.setVar('gqlId', '');
         }
   assertions:
     - expression: res.status
