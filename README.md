@@ -851,6 +851,30 @@ sowie 204 fuer eine unbekannte ID. `GraphQL/Query` liest Studierende per ID und 
 `GraphQL/Mutation` legt Teststudent 777781 an (ID in `gqlId`), aendert und loescht ihn
 und prueft `UNAUTHENTICATED`, `FORBIDDEN` sowie `BAD_USER_INPUT`.
 
+## Lasttest mit Grafana k6
+
+`test/lasttest/script.ts` (angelehnt an das Beispiel der Vorlesung) erzeugt mit k6 Last
+auf die laufende App: GET mit ID, GET mit `If-None-Match` (304), Suche nach Nachname und
+PLZ, Suche ohne Treffer (404), POST mit Admin-Token und eine GraphQL-Query. Jedes
+Szenario steigert die virtuellen User in 5 s, haelt sie 20 s und faehrt sie in 5 s
+herunter (insgesamt bis zu 40 gleichzeitig). `setup()` holt einen Admin-Token direkt bei
+Keycloak (Zugangsdaten aus `test/integration/.env`) und laedt die DB per
+`/dev/db_populate` neu; `teardown()` stellt die Testdaten wieder her und meldet ab.
+
+```powershell
+docker compose -f extras/compose/backend/compose.yml up -d --wait
+pnpm run start                         # eigene PowerShell
+cd test\lasttest
+C:\Zimmermann\k6\k6.exe run script.ts  # Verlauf live unter http://localhost:5665
+cd ..\..
+# danach App mit Strg+C beenden und das Backend mit docker compose ... down stoppen
+```
+
+Die erwarteten 404-Antworten zaehlen bei k6 zu `http_req_failed` (ca. 5 %). Beispiellauf:
+1030 Requests in 30 s, Antwortzeit im Mittel 8,5 ms (p95 16 ms). k6 laedt `expect` zur
+Laufzeit von `jslib.k6.io` und akzeptiert die selbstsignierten Zertifikate wie im Beispiel
+der Vorlesung mit `insecureSkipTLSVerify`.
+
 ## Abhängigkeiten und Sicherheitslücken
 
 ```powershell
@@ -985,6 +1009,7 @@ GraphQL-Queries mit GraphQL Yoga (#34) lesen Studierende per ID und Suche unter
 `POST /graphql`; Unit-, Integrations- und Bruno-Tests decken Treffer, Felder und
 `BAD_USER_INPUT` ab. GraphQL-Mutationen fuer Anlegen, Aendern und Loeschen mit Rollenpruefung
 sind umgesetzt (#35); Unit- und Integrationstests pruefen Rollen und Fehlercodes.
+Ein Lasttest mit Grafana k6 deckt REST und GraphQL ab (#36).
 
 ## Team
 
