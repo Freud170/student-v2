@@ -1,11 +1,55 @@
 // GraphQL-Schema in SDL ("Schema Definition Language"), angelehnt an das Beispiel der
-// Vorlesung. Gelesen wird ohne Token; Mutationen folgen (#35).
+// Vorlesung. Gelesen wird ohne Token; Mutationen brauchen ein Bearer-Token.
 
 export const typeDefs = /* GraphQL */ `
     "Studierendendaten lesen"
     type Query {
         student(id: ID!): Student!
         studenten(input: SuchparameterInput): [Student!]!
+    }
+
+    "Studierende anlegen, aendern oder loeschen (Rollen wie bei REST)"
+    type Mutation {
+        create(input: StudentInput!): CreatePayload!
+        update(id: ID!, version: Int!, input: StudentInput!): UpdatePayload!
+        delete(id: ID!): DeletePayload!
+    }
+
+    "Generierte ID nach dem Neuanlegen"
+    type CreatePayload {
+        id: ID!
+    }
+
+    "Neue Version nach dem Aendern"
+    type UpdatePayload {
+        version: Int!
+    }
+
+    "Wurde ein Studierender geloescht?"
+    type DeletePayload {
+        success: Boolean!
+    }
+
+    "Daten fuer Neuanlegen und Aendern; geprueft wie bei REST mit Zod"
+    input StudentInput {
+        matrikelnummer: String!
+        nachname: String!
+        vorname: String!
+        email: String!
+        username: String!
+        adresse: AdresseInput!
+        pruefungsleistungen: [PruefungsleistungInput!]!
+    }
+
+    input AdresseInput {
+        plz: String!
+        ort: String!
+    }
+
+    input PruefungsleistungInput {
+        modul: String!
+        note: Float!
+        semester: String!
     }
 
     "Studierende, wie sie gelesen werden"

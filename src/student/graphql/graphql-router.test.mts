@@ -1,7 +1,9 @@
 import { describe, expect, test, vi } from 'vitest';
 import { NotFoundError } from '../service/errors.mts';
+import { type RoleCheck } from '../../security/roles-required.mts';
 import { type Student } from '../entity/student.mts';
 import { type StudentService } from '../service/student-service.mts';
+import { type StudentWriteService } from '../service/student-write-service.mts';
 import { createGraphqlRouter } from './graphql-router.mts';
 
 const student: Student = {
@@ -31,7 +33,12 @@ const setup = () => {
         findById: vi.fn<StudentService['findById']>().mockResolvedValue(student),
         find: vi.fn<StudentService['find']>().mockResolvedValue([student]),
     };
-    const router = createGraphqlRouter(service);
+    const writeService = {
+        create: vi.fn<StudentWriteService['create']>(),
+        delete: vi.fn<StudentWriteService['delete']>(),
+        update: vi.fn<StudentWriteService['update']>(),
+    };
+    const router = createGraphqlRouter(service, writeService, vi.fn<RoleCheck>());
     const query = async (text: string) => {
         const response = await router.request('/graphql', {
             method: 'POST',
