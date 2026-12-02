@@ -197,6 +197,7 @@ snapshots:
 				"@tsconfig/node-ts": "23.6.4",
 				"@tsconfig/node26": "26.0.1",
 				"@tsconfig/strictest": "2.0.8",
+				"@types/k6": "2.3.1",
 				"@types/node": "26.6.6",
 				"@types/pg": "8.23.1",
 				"dotenv": "18.0.9",
@@ -1042,6 +1043,10 @@ snapshots:
 
 		"@types/json-schema@7.0.15": {
 			"integrity": "sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==",
+		},
+
+		"@types/k6@2.3.1": {
+			"integrity": "sha512-3zbIAfQXvSDsA3ZaKC7+eczsvx1hGtL8o68iYEssOmTEmg0MuoCwZ45aAI3jDm0JtlhJZaQAszrie+M1xaqK7g==",
 		},
 
 		"@types/node@26.6.6": {
