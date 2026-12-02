@@ -1,0 +1,32 @@
+info:
+  name: Als student loeschen
+  type: graphql
+  seq: 6
+
+graphql:
+  method: POST
+  url: "{{graphqlUrl}}"
+  body:
+    query: |-
+      mutation {
+        delete(id: "{{gqlId}}") {
+          success
+        }
+      }
+  auth:
+    type: bearer
+    token: "{{studentToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.errors[0].extensions.code
+      operator: eq
+      value: FORBIDDEN
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

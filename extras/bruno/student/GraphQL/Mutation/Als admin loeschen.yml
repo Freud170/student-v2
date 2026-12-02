@@ -1,0 +1,32 @@
+info:
+  name: Als admin loeschen
+  type: graphql
+  seq: 7
+
+graphql:
+  method: POST
+  url: "{{graphqlUrl}}"
+  body:
+    query: |-
+      mutation {
+        delete(id: "{{gqlId}}") {
+          success
+        }
+      }
+  auth:
+    type: bearer
+    token: "{{adminToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.data.delete.success
+      operator: eq
+      value: "true"
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

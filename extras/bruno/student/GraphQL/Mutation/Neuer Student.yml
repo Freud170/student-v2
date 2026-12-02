@@ -1,0 +1,42 @@
+info:
+  name: Neuer Student
+  type: graphql
+  seq: 1
+
+graphql:
+  method: POST
+  url: "{{graphqlUrl}}"
+  body:
+    query: |-
+      mutation {
+        create(input: { matrikelnummer: "777781", nachname: "Neu", vorname: "Gina", email: "graphql.bruno@h-ka.de", username: "graphql-bruno", adresse: { plz: "53111", ort: "Bonn" }, pruefungsleistungen: [{ modul: "Datenbanken", note: 1.3, semester: "SS 2026" }] }) {
+          id
+        }
+      }
+  auth:
+    type: bearer
+    token: "{{adminToken}}"
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar('gqlId', '');
+    - type: after-response
+      code: |-
+        const id = res.getBody()?.data?.create?.id;
+        if (id) {
+            bru.setVar('gqlId', id);
+        }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.data.create.id
+      operator: matches
+      value: ^[1-9]\d*$
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

@@ -1,0 +1,32 @@
+info:
+  name: Student aendern
+  type: graphql
+  seq: 4
+
+graphql:
+  method: POST
+  url: "{{graphqlUrl}}"
+  body:
+    query: |-
+      mutation {
+        update(id: "{{gqlId}}", version: 0, input: { matrikelnummer: "777781", nachname: "Neu", vorname: "Gina", email: "graphql.bruno@h-ka.de", username: "graphql-bruno", adresse: { plz: "53111", ort: "Bonn" }, pruefungsleistungen: [{ modul: "Datenbanken", note: 1.3, semester: "SS 2026" }] }) {
+          version
+        }
+      }
+  auth:
+    type: bearer
+    token: "{{adminToken}}"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.data.update.version
+      operator: eq
+      value: "1"
+
+settings:
+  encodeUrl: true
+  timeout: 5000
+  followRedirects: false

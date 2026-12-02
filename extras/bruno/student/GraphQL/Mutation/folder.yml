@@ -1,0 +1,14 @@
+info:
+  name: Mutation
+  type: folder
+  seq: 2
+
+request:
+  auth: inherit
+
+docs:
+  content: >-
+    In Reihenfolge ausfuehren, nach "Keycloak > Token admin" und "Token student".
+    Eigener Teststudent 777781; seine ID kommt zur Laufzeit aus der Antwort (gqlId).
+    create/update fuer admin oder student, delete nur fuer admin.
+  type: text/markdown
