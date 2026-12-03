@@ -129,6 +129,46 @@ Das Importskript leert keine Tabellen und ist allein kein wiederholbares Neulade
 ein zweiter Import derselben IDs scheitert an den Primaerschluesseln. Es wird
 nicht beim App-Start ausgefuehrt und legt keine Keycloak-Benutzer an.
 
+## Username eindeutig absichern
+
+Neue Tabellen erhalten `student_username_key` bereits durch `create-table.sql`.
+Bestehende Tabellen werden durch `CREATE TABLE IF NOT EXISTS` nicht angepasst;
+auch der Dev-Datenreset migriert keine Tabellen. Fuer diese Bestaende gibt es
+`init/student/sql/add-username-unique.sql`. Die Migration veraendert keine Daten.
+
+Zuerst Container und eigene RC1-Volumes wie unten pruefen. Die Migration liest
+die lokale SQL-Datei; ein Kopieren ins Init-Volume ist dafuer nicht erforderlich.
+Alle folgenden Befehle gelten aus `extras/compose/postgres`:
+
+```powershell
+docker compose exec postgres psql --dbname=student --username=student --set=ON_ERROR_STOP=1 --command="SELECT count(*) AS doppelte_usernames FROM (SELECT username FROM student.student GROUP BY username HAVING count(*) > 1) AS duplikate;"
+docker compose exec postgres psql --dbname=student --username=student --set=ON_ERROR_STOP=1 --command="SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'student.student'::regclass AND conname = 'student_username_key';"
+```
+
+Bei Duplikaten abbrechen und die fachliche Bereinigung abstimmen. Wenn bereits
+`student_username_key` mit `UNIQUE (username)` existiert, ist die Migration erledigt.
+Andernfalls einmalig ausfuehren:
+
+```powershell
+$previousPgPassword = $env:PGPASSWORD
+try {
+    $env:PGPASSWORD = (Get-Content password.txt -Raw).Trim()
+    Get-Content init/student/sql/add-username-unique.sql -Raw | docker compose exec -T -e PGPASSWORD postgres psql --dbname=student --username=student --set=ON_ERROR_STOP=1 --single-transaction --file=-
+} finally {
+    $env:PGPASSWORD = $previousPgPassword
+}
+```
+
+`ALTER TABLE` sperrt die Tabelle kurz und prueft die Eindeutigkeit erneut, sodass
+auch zwischen Vorpruefung und Migration entstandene Duplikate zum Abbruch fuehren.
+Die Sperrwartezeit ist auf drei Sekunden und die Ausfuehrung auf zehn Sekunden
+begrenzt; bei Abbruch zuerst die Ursache klaeren. Das Passwort wird nur ueber
+die Umgebung an psql weitergegeben und danach aus der Sitzung wieder entfernt
+bzw. auf den vorherigen Wert zurueckgesetzt.
+Danach die Constraint-Abfrage wiederholen. Keine Migration der Beta4-Datenbank
+der ersten Abgabe vornehmen. Die Anwendung bildet Verletzungen der drei bekannten
+Unique-Constraints nach dem Rollback auf REST 422 bzw. GraphQL `BAD_USER_INPUT` ab.
+
 ## Testdaten wiederholbar neu laden
 
 Nur fuer die `student-v2`-Testdatenbank: Alle vorhandenen Studierenden, Adressen

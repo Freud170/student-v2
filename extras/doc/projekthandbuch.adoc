@@ -108,7 +108,7 @@ include::StudentWriteService.plantuml[]
 Ein Studierender hat genau eine Adresse (1:1) und beliebig viele
 Prüfungsleistungen (1:N). Beim Löschen eines Studierenden werden Adresse und
 Prüfungsleistungen per `ON DELETE CASCADE` mitgelöscht. Matrikelnummer (6-stellig)
-und Email sind eindeutig, die Note ist auf die zulässigen Notenstufen beschränkt.
+und Email sowie Username sind eindeutig, die Note ist auf die zulässigen Notenstufen beschränkt.
 
 .ER-Diagramm
 [plantuml,ER-Diagramm,svg]

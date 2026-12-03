@@ -170,8 +170,11 @@ IDs begrenzt, danach vollständige Aggregate geladen, gemeinsam in einer lesende
 Zod prüft Pflichtfelder, Formate und zulässige Noten; unbekannte Felder werden
 abgelehnt. Die Leistungsliste darf leer sein. IDs, Version und Zeitstempel werden
 serverseitig verwaltet. PUT ersetzt Adresse und Leistungen atomar und erhöht die
-Version nur bei passender Ausgangsversion. Matrikelnummer und E-Mail sind in der
-Datenbank eindeutig; der Service prüft zusätzlich den Username vorab.
+Version nur bei passender Ausgangsversion. Matrikelnummer, E-Mail und Username
+sind in der Datenbank eindeutig. Der Service prüft vorab; konkurrierende
+Constraint-Verletzungen werden nach dem Rollback ebenfalls als Duplikate gemeldet.
+Bestehende Datenbanken benötigen die
+[Username-Migration](extras/compose/postgres/ReadMe.md#username-eindeutig-absichern).
 
 Für PUT einen starken ETag wie `"0"` aus einem GET mit
 `Accept-Encoding: identity` verwenden. Fehlendes `If-Match` ergibt 428,
@@ -181,7 +184,7 @@ wie `W/"0"` ergibt deshalb 200 statt 304.
 
 REST-POST/PUT akzeptieren nur unkomprimierte Bodies (ohne `Content-Encoding`
 oder mit `identity`), sonst 415. Ungültiges JSON ergibt 400, ungültige Daten oder
-vorab erkannte Duplikate 422. Fehlende/ungültige Tokens ergeben 401, fehlende
+Duplikate 422, auch bei gleichzeitigen Schreibzugriffen. Fehlende/ungültige Tokens ergeben 401, fehlende
 Rollen 403 und nicht verfügbare Signaturschlüssel 503. Diese Fehler verwenden
 Problem Details; 404 und unerwartete 500 liefern einfache JSON-Fehlermeldungen.
 
