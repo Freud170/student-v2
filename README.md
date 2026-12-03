@@ -18,7 +18,7 @@ Die Umsetzung verwendet TypeScript, Hono und Drizzle.
 | Security | Keycloak (OIDC/OAuth 2), HTTPS, Security-Header |
 | Tests | Vitest mit Fetch API, Bruno, Grafana k6 |
 | Qualität | Oxlint, Oxfmt, GitHub Actions, SonarQube, OWASP Dependency Check |
-| Betrieb, Doku | Pino, Docker und Docker Compose, AsciiDoctor mit PlantUML |
+| Betrieb, Doku | Pino, Docker und Docker Compose, Prometheus und Grafana, AsciiDoctor mit PlantUML |
 
 ## Datenmodell
 
@@ -363,6 +363,7 @@ beendet und die Testcontainer entfernt. Die RC1-Datenbank wurde nicht gestartet.
 | GraphQL-Mutation `delete` | Client-Rolle `admin` |
 | `QUERY /dev/db_populate` | Client-Rolle `admin`; nur mit `populate = true` |
 | GET/HEAD fuer `/`, `/rest`, `/rest/:id` und Health | Oeffentlich |
+| `GET /prometheus` (Metriken fuer Prometheus) | Oeffentlich |
 | CORS-Preflight mit OPTIONS | Kein Token erforderlich |
 
 Geschuetzte Anfragen senden `Authorization: Bearer <Access-Token>`.
@@ -875,6 +876,43 @@ Die erwarteten 404-Antworten zaehlen bei k6 zu `http_req_failed` (ca. 5 %). Beis
 Laufzeit von `jslib.k6.io` und akzeptiert die selbstsignierten Zertifikate wie im Beispiel
 der Vorlesung mit `insecureSkipTLSVerify`.
 
+## Monitoring mit Prometheus und Grafana
+
+Die Middleware `trackMetrics` (`src/monitoring/`) zaehlt jeden Request
+(`http_requests_total`) und misst seine Dauer (`http_request_duration_seconds`), jeweils
+mit Methode, Routenmuster und Statuscode. Dazu kommen Standardmetriken von Node wie CPU,
+Heap und Event-Loop-Verzoegerung. `GET /prometheus` liefert alles im Textformat von
+Prometheus. Abweichend vom Beispiel der Vorlesung ist `path` das Routenmuster
+(`/rest/:id`, unbekannte Pfade `/*`), damit nicht jede ID eine eigene Zeitreihe erzeugt.
+
+In `extras/compose/prometheus-grafana` fragt Prometheus die App alle 3 s ueber
+`https://host.docker.internal:3000/prometheus` ab; Grafana zeigt die Daten an und hat
+Prometheus automatisch als Datenquelle. Daten liegen wie im Beispiel der Vorlesung in
+Bind Mounts (`prometheus-data/`, `grafana.db`, beide git-ignoriert).
+
+```powershell
+# einmalig: leere SQLite-Datei fuer Grafana anlegen
+New-Item -ItemType File extras\compose\prometheus-grafana\grafana.db
+
+docker compose -f extras/compose/backend/compose.yml up -d --wait
+docker compose -f extras/compose/prometheus-grafana/compose.yml up -d --wait
+pnpm run start                         # eigene PowerShell; Last z.B. mit dem k6-Lasttest
+# danach: App mit Strg+C beenden, beide Compose-Projekte mit ... down stoppen
+```
+
+| Was | Adresse |
+|---|---|
+| Metriken der App | <https://localhost:3000/prometheus> |
+| Prometheus, z.B. Abfrage `http_requests_total` | <http://localhost:9090> |
+| Abgefragte Ziele (Status `UP`) | <http://localhost:9090/targets> |
+| Grafana (ohne Login, Port 3000 belegt die App) | <http://localhost:3333> |
+
+Dashboard einmalig in Grafana importieren: _Dashboards_ → _New_ → _Import_, ID `11159`
+(Node.js Application Dashboard) → _Load_, als Datenquelle _Prometheus_ waehlen →
+_Import_. Es bleibt in `grafana.db` gespeichert; rechts oben z.B. _Last 5 minutes_
+waehlen. Zum Zuruecksetzen Grafana stoppen und `grafana.db` durch eine leere Datei
+ersetzen.
+
 ## Dokumentation mit AsciiDoctor und PlantUML
 
 Das Projekthandbuch `extras/doc/projekthandbuch.adoc` ist in AsciiDoc geschrieben und
@@ -1028,6 +1066,8 @@ GraphQL-Queries mit GraphQL Yoga (#34) lesen Studierende per ID und Suche unter
 sind umgesetzt (#35); Unit- und Integrationstests pruefen Rollen und Fehlercodes.
 Ein Lasttest mit Grafana k6 deckt REST und GraphQL ab (#36). Das Projekthandbuch mit
 AsciiDoctor und PlantUML beschreibt Architektur, Schnittstellen und Datenmodell (#37).
+Metriken fuer Prometheus unter `/prometheus` und ein Compose-Projekt mit Prometheus und
+Grafana ermoeglichen das Monitoring (#43).
 
 ## Team
 
