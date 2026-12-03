@@ -281,8 +281,8 @@ unter `C:\Zimmermann\dependency-check` benötigt `NVD_API_KEY` und unter Windows
 [scripts/dependency-check-suppression.xml](scripts/dependency-check-suppression.xml).
 Beide Scanner-Skripte geben Fehlercodes an den aufrufenden Prozess weiter;
 Startfehler und Abbrüche ohne numerischen Fehlercode liefern Exitcode 1.
-Die gezielten `minimatch`-Overrides in `pnpm-workspace.yaml` bei Updates ihrer
-Elternpakete erneut prüfen.
+Gezielte Overrides in `pnpm-workspace.yaml` sichern `minimatch` und `cross-spawn`
+in den ESLint-Abhängigkeiten ab; bei Updates ihrer Elternpakete erneut prüfen.
 
 ## Monitoring
 
