@@ -1,0 +1,12 @@
+# Prometheus als Datenquelle fuer Grafana, wird beim Start automatisch eingerichtet
+# https://grafana.com/docs/grafana/latest/administration/provisioning
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    # Der Grafana-Server fragt Prometheus als Proxy ab, nicht der Webbrowser
+    access: proxy
+    # Servicename aus compose.yml im gemeinsamen Netzwerk des Compose-Projekts
+    url: http://prometheus:9090
+    isDefault: true

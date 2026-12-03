@@ -1,0 +1,20 @@
+# Konfiguration von Prometheus, angelehnt an das Beispiel der Vorlesung
+
+global:
+  # Wie oft die Metriken abgefragt ("gescrapet") werden
+  scrape_interval: 3s
+
+# https://prometheus.io/docs/prometheus/latest/configuration/configuration/#scrape_config
+scrape_configs:
+  - job_name: student-v2
+    # Die App laeuft auf dem Windows-Host und ist nur ueber HTTPS erreichbar
+    scheme: https
+    tls_config:
+      # Selbstsigniertes Zertifikat der App (nur fuer die Entwicklung)
+      insecure_skip_verify: true
+    metrics_path: /prometheus
+    static_configs:
+      # host.docker.internal: der Rechner, auf dem Docker laeuft, aus Sicht des Containers
+      - targets: ["host.docker.internal:3000"]
+        labels:
+          application: student

@@ -16,6 +16,10 @@ package-lock.json
 # Generierte Dateien
 /drizzle/
 extras/doc/html/*
+# Daten von Prometheus und Grafana (Bind Mounts); der leere Ordner bleibt per .gitkeep
+extras/compose/prometheus-grafana/prometheus-data/*
+!extras/compose/prometheus-grafana/prometheus-data/.gitkeep
+extras/compose/prometheus-grafana/grafana.db
 temp
 tmp
 dependency-check-report.html
