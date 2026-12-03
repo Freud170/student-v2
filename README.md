@@ -279,6 +279,8 @@ unter `C:\Zimmermann\dependency-check` benötigt `NVD_API_KEY` und unter Windows
 `PNPM_HOME`. Variablen lokal setzen, Tokens nicht versionieren. Der OWASP-Bericht
 `dependency-check-report.html` ist ignoriert; begründete Ausnahmen stehen in
 [scripts/dependency-check-suppression.xml](scripts/dependency-check-suppression.xml).
+Beide Scanner-Skripte geben Fehlercodes an den aufrufenden Prozess weiter;
+Startfehler und Abbrüche ohne numerischen Fehlercode liefern Exitcode 1.
 Die gezielten `minimatch`-Overrides in `pnpm-workspace.yaml` bei Updates ihrer
 Elternpakete erneut prüfen.
 

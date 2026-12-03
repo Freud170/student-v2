@@ -4,6 +4,7 @@
 
 import { exec } from 'node:child_process';
 import { platform } from 'node:os';
+import process from 'node:process';
 import { resolve } from 'node:path';
 
 let baseExecPath;
@@ -26,6 +27,7 @@ console.log('');
 // oxlint-disable-next-line promise/prefer-await-to-callbacks no-unused-vars
 exec(script, (err, stdout, _) => {
     if (err) {
+        process.exitCode = typeof err.code === 'number' && err.code > 0 ? err.code : 1;
         console.error(err);
         return;
     }
