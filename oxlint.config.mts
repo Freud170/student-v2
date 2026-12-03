@@ -392,7 +392,11 @@ export default defineConfig({
             },
         },
         {
-            files: ['src/**/*.test.mts', 'test/integration/**/*.test.mts'],
+            files: [
+                'src/**/*.test.mts',
+                'test/integration/**/*.test.mts',
+                'test/lasttest/**/*.test.mts',
+            ],
 
             plugins: ['vitest', 'import'],
             rules: {

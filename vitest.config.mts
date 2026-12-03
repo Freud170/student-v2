@@ -25,7 +25,11 @@ export default defineConfig({
                 extends: true,
                 test: {
                     name: 'unit',
-                    include: ['src/**/*.test.mts', 'scripts/**/*.test.mts'],
+                    include: [
+                        'src/**/*.test.mts',
+                        'scripts/**/*.test.mts',
+                        'test/lasttest/**/*.test.mts',
+                    ],
                 },
             },
             {

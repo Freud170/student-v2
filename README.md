@@ -251,8 +251,9 @@ Tokens, Login-Bodies oder Zugangsdaten speichern.
 
 [test/lasttest/script.ts](test/lasttest/script.ts) prüft REST und GraphQL mit bis
 zu 40 virtuellen Benutzern. Es verwendet `test/integration/.env`, setzt Testdaten
-vor und nach dem Lauf zurück und meldet die Testsitzung ab. Es gelten dieselben
-Voraussetzungen wie für Integrationstests.
+vor und nach dem Lauf zurück und meldet die Testsitzung ab. Auch nach Resetfehlern
+wird der Logout versucht; nur HTTP 204 bestätigt die Abmeldung. Es gelten
+dieselben Voraussetzungen wie für Integrationstests.
 
 ```powershell
 Push-Location test/lasttest

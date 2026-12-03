@@ -1,4 +1,4 @@
-// Lasttest mit Grafana k6, angelehnt an test/lasttest/script.ts im Beispiel der Vorlesung.
+// Lasttest mit Grafana k6 fuer REST und GraphQL.
 // Aufruf (App und Backend laufen): k6 run script.ts  im Verzeichnis test/lasttest
 // k6 entfernt die TypeScript-Typen selbst ("type stripping"), prueft sie aber nicht.
 // oxlint-disable max-lines
@@ -53,6 +53,13 @@ const dbPopulate = (accessToken: string) => {
     }
 };
 
+const logout = (refreshToken: string) => {
+    const response = oidc('logout', { refresh_token: refreshToken });
+    if (response.status !== 204) {
+        throw new Error(`Keycloak-Logout: status=${response.status}`);
+    }
+};
+
 // https://grafana.com/docs/k6/latest/using-k6/test-lifecycle
 // Einmal vor allen Szenarien: Admin-Token holen und die DB neu laden
 export function setup(): SetupData {
@@ -67,15 +74,24 @@ export function setup(): SetupData {
     const { access_token: accessToken, refresh_token: refreshToken } = JSON.parse(
         response.body,
     ) as { access_token: string; refresh_token: string };
-    dbPopulate(accessToken);
+    try {
+        dbPopulate(accessToken);
+    } catch (err) {
+        // Nach einem Setup-Fehler wird teardown nicht aufgerufen.
+        logout(refreshToken);
+        throw err;
+    }
     console.log('DB neu geladen');
     return { accessToken, refreshToken };
 }
 
 // Einmal nach allen Szenarien: Testdaten wiederherstellen und die Sitzung abmelden
 export function teardown({ accessToken, refreshToken }: SetupData) {
-    dbPopulate(accessToken);
-    oidc('logout', { refresh_token: refreshToken });
+    try {
+        dbPopulate(accessToken);
+    } finally {
+        logout(refreshToken);
+    }
     console.log('DB neu geladen, admin abgemeldet');
 }
 
@@ -107,8 +123,7 @@ export const options: Options = {
             stages: stages(2),
         },
     },
-    // Wie im Beispiel der Vorlesung: selbstsignierte Zertifikate von App und Keycloak
-    // nur im Lasttest akzeptieren
+    // Selbstsignierte Zertifikate von App und Keycloak nur im Lasttest akzeptieren.
     insecureSkipTLSVerify: true,
     tlsVersion: http.TLS_1_3,
 };
