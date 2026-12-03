@@ -289,6 +289,8 @@ in den ESLint-Abhängigkeiten ab; bei Updates ihrer Elternpakete erneut prüfen.
 Bei laufender App sammelt Prometheus HTTP-Anzahl und -Dauer nach Methode,
 Routenmuster und Status sowie Node-Metriken. IDs erzeugen keine eigenen Zeitreihen.
 Grafana verwendet Prometheus als vorkonfigurierte Datenquelle.
+Der veröffentlichte Grafana-Port ist an `127.0.0.1` gebunden; der anonyme
+Admin-Zugang dient ausschließlich der lokalen Entwicklung.
 
 ```powershell
 # Nur falls noch nicht vorhanden:
