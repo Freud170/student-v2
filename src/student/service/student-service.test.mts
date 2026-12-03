@@ -22,6 +22,9 @@ const student: Student = {
 const setup = () => {
     const repository = {
         find: vi.fn<StudentRepository['find']>().mockResolvedValue([]),
+        findPage: vi
+            .fn<StudentRepository['findPage']>()
+            .mockResolvedValue({ content: [], totalElements: 0 }),
         findById: vi.fn<StudentRepository['findById']>().mockResolvedValue(undefined),
     };
     const lines: string[] = [];
@@ -66,6 +69,48 @@ describe('StudentService: Suche', () => {
         const { service, repository } = setup();
         await expect(service.find(params)).rejects.toThrow(NotFoundError);
         expect(repository.find).not.toHaveBeenCalled();
+    });
+});
+
+describe('StudentService: Paging', () => {
+    const pageable = { number: 1, size: 2 };
+
+    test('validiert Filter und reicht Seite sowie Gesamtzahl unveraendert weiter', async () => {
+        const { service, repository, lines } = setup();
+        const slice = { content: [student], totalElements: 3 };
+        repository.findPage.mockResolvedValue(slice);
+        await expect(service.findPage({ nachname: ' privat ' }, pageable)).resolves.toBe(slice);
+        expect(repository.findPage).toHaveBeenCalledExactlyOnceWith(
+            { nachname: 'privat' },
+            pageable,
+        );
+        expect(repository.find).not.toHaveBeenCalled();
+        expect(lines.join('')).not.toContain('privat');
+    });
+
+    test.each([{ nachname: ' ' }, { plz: '1234' }, { unbekannt: 'x' }])(
+        'ungueltige Filter verhindern die Seitensuche: %j',
+        async (params) => {
+            const { service, repository } = setup();
+            await expect(service.findPage(params, pageable)).rejects.toThrow(NotFoundError);
+            expect(repository.findPage).not.toHaveBeenCalled();
+        },
+    );
+
+    test.each([0, student.id])(
+        'leere Seite ergibt auch bei Gesamtzahl %i einen NotFoundError',
+        async (totalElements) => {
+            const { service, repository } = setup();
+            repository.findPage.mockResolvedValue({ content: [], totalElements });
+            await expect(service.findPage({}, pageable)).rejects.toThrow(NotFoundError);
+        },
+    );
+
+    test('DB-Fehler werden weitergegeben', async () => {
+        const { service, repository } = setup();
+        const error = new Error('Datenbank nicht erreichbar');
+        repository.findPage.mockRejectedValue(error);
+        await expect(service.findPage({}, pageable)).rejects.toBe(error);
     });
 });
 

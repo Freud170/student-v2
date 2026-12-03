@@ -40,19 +40,26 @@ const setup = (level = 'debug') => {
 describe('App und manuelle DI', () => {
     test('bestehender Einstieg und Student-Router sind getrennt erreichbar', async () => {
         const { app, container } = setup();
-        vi.spyOn(container.studentService, 'find').mockResolvedValue([student]);
+        vi.spyOn(container.studentService, 'findPage').mockResolvedValue({
+            content: [student],
+            totalElements: 1,
+        });
         const hello = await app.request('/');
         const students = await app.request('/rest');
 
         expect(hello.status).toBe(200);
         await expect(hello.json()).resolves.toStrictEqual({ msg: 'Hello World' });
         expect(students.status).toBe(200);
-        await expect(students.json()).resolves.toMatchObject([{ id: 1, nachname: 'Test' }]);
+        await expect(students.json()).resolves.toMatchObject({
+            content: [{ id: 1, nachname: 'Test' }],
+        });
     });
 
     test('Requests verwenden dieselbe injizierte Service-Instanz', async () => {
         const { app, container } = setup();
-        const find = vi.spyOn(container.studentService, 'find').mockResolvedValue([student]);
+        const find = vi
+            .spyOn(container.studentService, 'findPage')
+            .mockResolvedValue({ content: [student], totalElements: 1 });
 
         const first = await app.request('/rest');
         const second = await app.request('/rest');
@@ -127,7 +134,7 @@ describe('HTTP-Middleware', () => {
 
     test('Fehler bleiben intern und durchlaufen dieselbe Middleware', async () => {
         const { app, container, lines } = setup();
-        vi.spyOn(container.studentService, 'find').mockRejectedValue(
+        vi.spyOn(container.studentService, 'findPage').mockRejectedValue(
             new Error('Interne Fehlerdetails'),
         );
         const response = await app.request('/rest', { headers: { Origin: origin } });

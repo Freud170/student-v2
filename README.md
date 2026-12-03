@@ -504,7 +504,15 @@ Noten bleiben dezimale Strings, Zeitstempel `Date`-Werte.
 `StudentRepository.find(params)` verwendet dieselben Fetch-Joins und verbindet
 alle angegebenen Filter mit AND. Ohne Filter liefert die Suche alle Studierenden,
 bei fehlenden Treffern ein leeres Array. Studierende und Leistungen sind jeweils
-nach ID geordnet. Pagination ist noch nicht eingerichtet.
+nach ID geordnet. Diese unbeschraenkte Suche wird weiterhin fuer GraphQL verwendet.
+
+`StudentRepository.findPage(params, pageable)` zaehlt die passenden Studierenden
+und liest zuerst deren IDs mit `LIMIT`/`OFFSET`, aufsteigend nach ID. Erst danach
+laedt der Fetch-Join die vollstaendigen Aggregate dieser Seite. Gesamtzahl und
+ID-Auswahl verwenden dieselben Filter und nur den 1:1-Adress-Join; Leistungen
+vervielfachen daher weder die Gesamtzahl noch die Anzahl der Seitenplaetze.
+Die drei Abfragen laufen in einer lesenden `REPEATABLE READ`-Transaktion, damit
+auch bei parallelen Aenderungen Anzahl, IDs und Aggregate denselben Stand sehen.
 
 | Suchparameter | Vergleich |
 |---|---|
@@ -538,7 +546,7 @@ werden explizit an die Router und Services uebergeben.
 | `GET /` | Bestehendes `{"msg":"Hello World"}` |
 | `GET /rest/:id` | 200 mit Studierendem als JSON und `ETag` (Version); unbekannte oder ungueltige ID: 404 |
 | `GET /rest/:id` mit `If-None-Match` | Version unveraendert: 304 ohne Body |
-| `GET /rest?nachname=…` | 200 mit Liste der Treffer; ohne Parameter alle; keine Treffer oder ungueltige Parameter: 404 |
+| `GET /rest?nachname=…&page=1&size=5` | 200 mit `content` und `page`-Infos; ohne Parameter erste Seite; leere Seite oder ungueltige Suchfilter: 404 |
 | `POST /rest` | `admin` oder `student`; 201 mit `Location`-Header (ohne Body); ungueltige Daten oder vergebene Matrikelnummer/Email/Username: 422; kein JSON: 400 |
 | `PUT /rest/:id` | `admin` oder `student`; 204 mit neuem `ETag` (ohne Body); fehlendes `If-Match`: 428; ungueltige oder nicht aktuelle Version: 412; unbekannte/ungueltige ID: 404; ungueltige Daten oder Duplikate: 422; kein JSON: 400 |
 | `DELETE /rest/:id` | nur `admin`; immer 204 ohne Body, auch fuer unbekannte oder ungueltige IDs (idempotent); ohne Token 401, als `student` 403 |
@@ -550,6 +558,39 @@ werden explizit an die Router und Services uebergeben.
 
 Suchparameter: `nachname`, `vorname` und `ort` (Teiltext, ohne Gross-/Kleinschreibung)
 sowie `matrikelnummer` (6 Ziffern), `email` und `plz` (5 Ziffern, jeweils exakt).
+
+**Paging (#42):** `page` beginnt im Request bei **1**, `page.number` in der Antwort
+bei **0**. Ohne Angaben gilt `page=1&size=5`; `size` darf zwischen 1 und 100 liegen.
+Fehlende, nicht ganzzahlige oder ausserhalb des Bereichs liegende Angaben fallen
+jeweils auf den Standardwert zurueck. Eine nicht sicher als Ganzzahl darstellbare
+Seitennummer oder Offset-Berechnung faellt auf die erste Seite zurueck.
+Eine gueltige Seite hinter dem letzten Treffer ergibt 404.
+Die Listenantwort ist nun ein Objekt statt des bisherigen direkten Arrays:
+
+```json
+{
+  "content": [{
+    "id": 20,
+    "version": 0,
+    "matrikelnummer": "654321",
+    "nachname": "Musterfrau",
+    "vorname": "Erika",
+    "email": "erika.musterfrau@h-ka.de",
+    "username": "erika",
+    "erzeugt": "2026-10-02T00:00:00.000Z",
+    "aktualisiert": "2026-10-02T00:00:00.000Z",
+    "adresse": { "plz": "76131", "ort": "Karlsruhe" },
+    "pruefungsleistungen": []
+  }],
+  "page": { "number": 1, "size": 1, "totalElements": 2, "totalPages": 2 }
+}
+```
+
+Das Beispiel beschreibt `GET /rest?nachname=muster&page=2&size=1` mit den CSV-Fixtures.
+`content` enthaelt vollstaendige `StudentDTO`-Objekte einschliesslich aller Leistungen;
+`totalElements` und `totalPages` beziehen sich auf alle Treffer der Filter.
+GraphQL liefert weiterhin seine bisherige Liste ohne Paging.
+
 Ein `Accept`-Header ohne JSON (z.B. `text/plain`) liefert 406. Die Antwort ist ein
 `StudentDTO` (`src/student/router/student-dto.mts`): Adresse und Pruefungsleistungen
 ohne interne IDs, Noten als Zahl. Der `ETag` ist die Version in Anfuehrungszeichen,
@@ -562,8 +603,7 @@ verwenden; ein schwacher ETag wird als `If-Match` mit 412 abgelehnt.
 **Loeschen mit DELETE:** Wie im Beispiel der Vorlesung antwortet `DELETE /rest/:id`
 immer mit 204, weil DELETE idempotent ist. Das Repository loescht nur die Zeile in
 `student`; Adresse und Pruefungsleistungen entfernt PostgreSQL per `ON DELETE CASCADE`.
-Paging folgt mit der Funktion. `Student` bleibt das
-zentrale Aggregate mit Adresse (1:1) und Pruefungsleistungen (1:N).
+`Student` bleibt das zentrale Aggregate mit Adresse (1:1) und Pruefungsleistungen (1:N).
 
 **GraphQL** (`src/student/graphql/`, GraphQL Yoga wie im Beispiel der Vorlesung): Ein
 Endpunkt `POST /graphql`; der Client waehlt die Felder selbst. Lesen ist wie bei REST
@@ -797,6 +837,14 @@ pnpm run sonar            # in einer zweiten PowerShell, nach Neustart von Termi
 
 Das Ergebnis steht danach unter <http://localhost:9000>. Beenden mit `docker compose down`.
 
+Paging ist lokal mit 452 Unit-Tests (einschliesslich SQL-Erzeugung und
+Transaktionssteuerung) sowie 33 lesenden REST-/GraphQL-Integrationstests gegen
+PostgreSQL 19rc1 geprueft. Fuer diesen Lauf wurde eine lokale Testkonfiguration
+unter `tmp/paging/` ohne globales Datenreset-Setup verwendet. Der Bestand wurde
+vorher und nachher gegen die CSV-Fixtures (5/5/6) verglichen; Daten und Sequenzen
+blieben unveraendert. Die regulaere Integrationstest-Konfiguration behaelt ihren
+beschriebenen Reset-Ablauf.
+
 ## Bruno
 
 Die Collection `extras/bruno/student` (Format „OpenCollection“)
@@ -828,6 +876,12 @@ Push-Location extras/bruno/student
 pnpm dlx @usebruno/cli@4.3.0 run -r --cacert ../../../src/config/tls/certificate.crt --noproxy --reporter-skip-all-headers --reporter-skip-body
 Pop-Location
 ```
+
+Der Ordner `REST/Suche mit Suchparameter` umfasst einschliesslich Paging
+14 lesende Requests mit 59 Assertions. Der gezielte Lauf wurde gegen die
+unveraenderten RC1-Fixtures erfolgreich ausgefuehrt. Bruno 4.3.0 meldet beim
+Einlesen der Collection Warnungen zu geerbten Auth-Typen; die oeffentlichen
+Suchrequests und alle Assertions bestehen.
 
 Keine ausfuehrlichen Reports mit Token-Antworten oder Login-Formularen speichern.
 Die Tests „kein JSON“ senden absichtlich rohe Bytes, damit der HTTP-Client daraus

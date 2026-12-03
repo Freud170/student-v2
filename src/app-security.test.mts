@@ -44,7 +44,10 @@ const setup = () => {
     const create = vi.spyOn(container.studentWriteService, 'create').mockResolvedValue(studentId);
     const update = vi.spyOn(container.studentWriteService, 'update').mockResolvedValue(1);
     const populate = vi.spyOn(container, 'dbPopulate').mockResolvedValue(undefined);
-    vi.spyOn(container.studentService, 'find').mockResolvedValue([]);
+    vi.spyOn(container.studentService, 'findPage').mockResolvedValue({
+        content: [],
+        totalElements: 0,
+    });
     return { app: createApp(container), verify, create, update, populate, lines };
 };
 

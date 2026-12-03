@@ -1,3 +1,4 @@
+import { type Pageable, type Slice } from './pageable.mts';
 import { type Suchparameter, SuchparameterSchema } from './suchparameter.mts';
 import { type Logger } from 'pino';
 import { NotFoundError } from './errors.mts';
@@ -8,9 +9,12 @@ import { type StudentRepository } from '../repository/student-repository.mts';
 /** Validiert Suchkriterien vor dem Persistenzzugriff auf das Student-Aggregate. */
 export class StudentService {
     readonly #logger: Logger;
-    readonly #repository: Pick<StudentRepository, 'find' | 'findById'>;
+    readonly #repository: Pick<StudentRepository, 'find' | 'findById' | 'findPage'>;
 
-    public constructor(logger: Logger, repository: Pick<StudentRepository, 'find' | 'findById'>) {
+    public constructor(
+        logger: Logger,
+        repository: Pick<StudentRepository, 'find' | 'findById' | 'findPage'>,
+    ) {
         this.#logger = logger;
         this.#repository = repository;
     }
@@ -43,5 +47,19 @@ export class StudentService {
             throw new NotFoundError('Keine Studierenden gefunden');
         }
         return students;
+    }
+
+    /** @throws NotFoundError bei ungueltigen Suchparametern oder einer leeren Seite */
+    async findPage(params: Suchparameter, pageable: Pageable): Promise<Slice<Student>> {
+        this.#logger.debug('findPage');
+        const result = SuchparameterSchema.safeParse(params);
+        if (!result.success) {
+            throw new NotFoundError('Ungueltige Suchparameter');
+        }
+        const slice = await this.#repository.findPage(result.data, pageable);
+        if (slice.content.length === 0) {
+            throw new NotFoundError('Keine Studierenden auf dieser Seite gefunden');
+        }
+        return slice;
     }
 }

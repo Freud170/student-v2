@@ -16,7 +16,7 @@ runtime:
     - expression: res.status
       operator: eq
       value: "200"
-    - expression: res.body
+    - expression: res.body.content
       operator: length
       value: "2"
 

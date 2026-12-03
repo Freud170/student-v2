@@ -42,7 +42,14 @@ include::komponenten.plantuml[]
 === Die REST-Schnittstelle
 
 Der lesende Router bietet `GET /rest/:id` und `GET /rest?…` mit Suchparametern
-(z. B. `nachname`, `plz`). Die Antwort ist ein `StudentDTO` ohne interne IDs.
+(z. B. `nachname`, `plz`). Die ID-Suche liefert ein `StudentDTO` ohne interne
+Kind-IDs. Die Listensuche liefert `content` mit vollstaendigen DTOs und `page`
+mit `number`, `size`, `totalElements` und `totalPages`.
+`page` beginnt im Request bei 1, `page.number` in der Antwort bei 0;
+Standard ist `page=1&size=5`, die maximale Seitengroesse ist 100.
+Leere Seiten liefern 404. Erst werden die Studierenden-IDs begrenzt, danach
+die Aggregate mit allen Leistungen geladen; die Abfragen teilen sich eine
+lesende `REPEATABLE READ`-Transaktion. GraphQL behaelt seine unbeschraenkte Liste.
 Bei `GET /rest/:id` wird die Version als `ETag` gesendet; mit passendem
 `If-None-Match` antwortet der Server mit `304 Not Modified`.
 

@@ -184,3 +184,101 @@ describe('StudentRepository: optionale Suchfilter', () => {
         expect(query.mock.calls[0]?.[0].text).not.toContain('OR 1=1');
     });
 });
+
+const TOTAL_ELEMENTS = 3;
+const SECOND_PAGE_INDEX = 2;
+const setupPage = (ids: number[] = [1], totalElements = TOTAL_ELEMENTS) => {
+    const query = vi
+        .fn<(config: QueryConfig | string, params?: unknown[]) => Promise<{ rows: unknown[][] }>>()
+        .mockImplementation((config) => {
+            const text = typeof config === 'string' ? config : config.text;
+            if (text.includes('count(*)')) {
+                return Promise.resolve({ rows: [[String(totalElements)]] });
+            }
+            if (text.includes('limit')) {
+                return Promise.resolve({ rows: ids.map((id) => [id]) });
+            }
+            if (text.includes('pruefungsleistung')) {
+                return Promise.resolve({
+                    rows: [
+                        [...studentColumns, ...adresseColumns, ...firstGrade],
+                        [...studentColumns, ...adresseColumns, ...secondGrade],
+                    ],
+                });
+            }
+            return Promise.resolve({ rows: [] });
+        });
+    const db = drizzle({ client: { query } as unknown as Pool, relations });
+    const statements = () =>
+        query.mock.calls.map(([config, params]) => {
+            return {
+                text: typeof config === 'string' ? config : config.text,
+                params,
+            };
+        });
+    return { repository: new StudentRepository(db), query, statements };
+};
+
+describe('StudentRepository: Paging vollstaendiger Aggregate', () => {
+    test('Groesse 1 laedt beide Leistungen und zaehlt alle Studierenden', async () => {
+        const { repository, statements } = setupPage();
+        await expect(repository.findPage({}, { number: 0, size: 1 })).resolves.toStrictEqual({
+            content: [expectedStudent],
+            totalElements: 3,
+        });
+        const queries = statements();
+        expect(queries[0]?.text).toBe('begin isolation level repeatable read read only');
+        expect(queries.at(-1)?.text).toBe('commit');
+        const countQuery = queries.find(({ text }) => text.includes('count(*)'));
+        const idQuery = queries.find(({ text }) => text.includes('limit'));
+        const aggregateQuery = queries.find(({ text }) => text.includes('pruefungsleistung'));
+        expect(countQuery?.text).not.toContain('pruefungsleistung');
+        expect(countQuery?.text).not.toContain('limit');
+        expect(idQuery?.text).not.toContain('pruefungsleistung');
+        expect(idQuery?.text).toContain('order by "student"."student"."id" asc');
+        expect(idQuery?.params).toStrictEqual([1]);
+        expect(aggregateQuery?.text).toContain('"student"."student"."id" in ($1)');
+        expect(aggregateQuery?.text).not.toContain('limit');
+        expect(aggregateQuery?.params).toStrictEqual([1]);
+    });
+
+    test('Filter gelten fuer Anzahl und IDs, Offset begrenzt nur die IDs', async () => {
+        expect.hasAssertions();
+        const { repository, statements } = setupPage();
+        await repository.findPage({ nachname: 'Test', plz: '01234' }, { number: 2, size: 1 });
+        const queries = statements();
+        const countQuery = queries.find(({ text }) => text.includes('count(*)'));
+        const idQuery = queries.find(({ text }) => text.includes('limit'));
+        expect(countQuery?.params).toStrictEqual(['%Test%', '01234']);
+        expect(idQuery?.params).toStrictEqual(['%Test%', '01234', 1, SECOND_PAGE_INDEX]);
+        for (const query of [countQuery, idQuery]) {
+            expect(query?.text).toContain('left join "student"."adresse"');
+            expect(query?.text).toContain('"nachname" ilike $1');
+            expect(query?.text).toContain('"plz" = $2');
+        }
+    });
+});
+
+describe('StudentRepository: leere Seiten und Fehler', () => {
+    test.each([0, TOTAL_ELEMENTS])(
+        'eine leere Seite mit Gesamtzahl %i laedt keine Aggregate',
+        async (totalElements) => {
+            const { repository, statements } = setupPage([], totalElements);
+            await expect(repository.findPage({}, { number: 3, size: 1 })).resolves.toStrictEqual({
+                content: [],
+                totalElements,
+            });
+            expect(statements().some(({ text }) => text.includes('pruefungsleistung'))).toBe(false);
+        },
+    );
+
+    test('DB-Fehler rollen die Lesetransaktion zurueck und bleiben Fehler', async () => {
+        const { repository, query, statements } = setupPage();
+        const cause = new Error('Datenbank nicht erreichbar');
+        query.mockResolvedValueOnce({ rows: [] }).mockRejectedValueOnce(cause);
+        await expect(repository.findPage({}, { number: 0, size: 1 })).rejects.toMatchObject({
+            cause,
+        });
+        expect(statements().at(-1)?.text).toBe('rollback');
+    });
+});

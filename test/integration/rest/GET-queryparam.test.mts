@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { type Page } from '../../../src/student/router/page.mts';
 import { restURL } from '../constants.mts';
 
 // -----------------------------------------------------------------------------
@@ -8,6 +9,7 @@ import { restURL } from '../constants.mts';
 // oxlint-disable-next-line no-magic-numbers
 const IDS_TESTDATEN = [1, 20, 30, 40, 50];
 const NOT_FOUND = 404;
+const SECOND_PAGE = 2;
 const teilNachnamen = [
     { suche: 'muster', anzahl: 2 },
     { suche: 'MANN', anzahl: 1 },
@@ -20,6 +22,7 @@ type StudentResponse = {
     vorname: string;
     email: string;
     adresse: { plz: string; ort: string } | null;
+    pruefungsleistungen: { modul: string; note: number; semester: string }[];
 };
 
 const suche = async (query: string) => {
@@ -38,8 +41,8 @@ describe('GET /rest mit Query-Parametern', () => {
 
         // then
         expect(response.status).toBe(200);
-        const body = (await response.json()) as StudentResponse[];
-        // POST.test.mts laeuft parallel und kann einen weiteren Datensatz anlegen
+        const body = ((await response.json()) as Page<StudentResponse>).content;
+        // Die fuenf Fixture-IDs stehen vor den hoeheren IDs parallel angelegter Testdaten.
         expect(body.map((student) => student.id)).toStrictEqual(
             expect.arrayContaining(IDS_TESTDATEN),
         );
@@ -56,7 +59,7 @@ describe('GET /rest mit Query-Parametern', () => {
 
             // then
             expect(status).toBe(200);
-            const body = (await response.json()) as StudentResponse[];
+            const body = ((await response.json()) as Page<StudentResponse>).content;
             expect(body).toHaveLength(anzahl);
             for (const { nachname } of body) {
                 expect(nachname.toLowerCase()).toContain(teil.toLowerCase());
@@ -73,7 +76,7 @@ describe('GET /rest mit Query-Parametern', () => {
 
         // then
         expect(status).toBe(200);
-        const body = (await response.json()) as StudentResponse[];
+        const body = ((await response.json()) as Page<StudentResponse>).content;
         expect(body.map((student) => student.vorname)).toStrictEqual(['Erika']);
     });
 
@@ -84,7 +87,7 @@ describe('GET /rest mit Query-Parametern', () => {
 
         // then
         expect(status).toBe(200);
-        const body = (await response.json()) as StudentResponse[];
+        const body = ((await response.json()) as Page<StudentResponse>).content;
         expect(body.map((student) => student.id)).toStrictEqual([1]);
     });
 });
@@ -101,4 +104,65 @@ describe('GET /rest ohne Treffer', () => {
             expect(status).toBe(NOT_FOUND);
         },
     );
+});
+
+describe('GET /rest mit Paging', () => {
+    test('gefilterte Seiten enthalten alle Treffer genau einmal und die letzte Seite ist kuerzer', async () => {
+        expect.hasAssertions();
+        const pageSize = 3;
+        const schmidtId = 30;
+        const expectedIds = IDS_TESTDATEN.filter((id) => id !== schmidtId);
+        const pages = await Promise.all(
+            [1, SECOND_PAGE].map(async (page) => {
+                const response = await fetch(
+                    `${restURL}?nachname=er&page=${page}&size=${pageSize}`,
+                );
+                expect(response.status).toBe(200);
+                return (await response.json()) as Page<StudentResponse>;
+            }),
+        );
+        for (const [number, body] of pages.entries()) {
+            expect(body.page).toStrictEqual({
+                number,
+                size: pageSize,
+                totalElements: expectedIds.length,
+                totalPages: 2,
+            });
+        }
+        expect(pages[0]?.content).toHaveLength(pageSize);
+        expect(pages[1]?.content).toHaveLength(1);
+        expect(pages.flatMap(({ content }) => content.map(({ id }) => id))).toStrictEqual(
+            expectedIds,
+        );
+    });
+
+    test.each(IDS_TESTDATEN.slice(0, SECOND_PAGE))(
+        'Groesse 1 erhaelt das ganze Aggregate %i',
+        async (id) => {
+            const number = IDS_TESTDATEN.indexOf(id);
+            const response = await fetch(`${restURL}?nachname=muster&page=${number + 1}&size=1`);
+            const body = (await response.json()) as Page<StudentResponse>;
+            expect(response.status).toBe(200);
+            expect(body.page).toStrictEqual({ number, size: 1, totalElements: 2, totalPages: 2 });
+            expect(body.content.map((student) => student.id)).toStrictEqual([id]);
+            const byId = await fetch(`${restURL}/${id}`);
+            expect(body.content[0]).toStrictEqual(await byId.json());
+        },
+    );
+
+    test('Adressfilter zaehlen Studierende und eine Seite hinter dem Ende liefert 404', async () => {
+        const response = await fetch(`${restURL}?plz=76133&nachname=muster&size=1`);
+        const body = (await response.json()) as Page<StudentResponse>;
+        expect(body.page).toStrictEqual({ number: 0, size: 1, totalElements: 1, totalPages: 1 });
+        expect(body.content.map(({ id }) => id)).toStrictEqual([1]);
+        const empty = await fetch(`${restURL}?plz=76133&nachname=muster&size=1&page=2`);
+        expect(empty.status).toBe(NOT_FOUND);
+    });
+
+    test('ungueltiges Paging faellt auf Standardwerte zurueck', async () => {
+        const response = await fetch(`${restURL}?nachname=muster&page=abc&size=101`);
+        const body = (await response.json()) as Page<StudentResponse>;
+        expect(response.status).toBe(200);
+        expect(body.page).toStrictEqual({ number: 0, size: 5, totalElements: 2, totalPages: 1 });
+    });
 });
