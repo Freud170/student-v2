@@ -1,4 +1,4 @@
-// Endpunkt, den Prometheus regelmaessig abfragt ("scrapen"), wie im Beispiel der Vorlesung
+// Endpunkt fuer den regelmaessigen Metrikabruf durch Prometheus.
 import { Hono } from 'hono';
 import { register } from '@prometheus-io/client';
 

@@ -75,7 +75,7 @@ export const createStudentWriteRouter = (
         return c.body(null, NO_CONTENT);
     });
 
-    // Loeschen nur als admin, z.B. DELETE /rest/50. Wie im Beispiel der Vorlesung immer 204:
+    // Loeschen nur als admin, z.B. DELETE /rest/50. Auch ohne Treffer Status 204:
     // DELETE ist idempotent, auch eine unbekannte oder ungueltige ID ist kein Fehler.
     router.delete('/:id', rolesRequired('admin'), async (c) => {
         const id = c.req.param('id');

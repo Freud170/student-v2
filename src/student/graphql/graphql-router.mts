@@ -1,4 +1,4 @@
-// GraphQL mit Yoga in Hono, wie graphql-app.mts im Beispiel der Vorlesung:
+// GraphQL mit Yoga in Hono:
 // POST /graphql reicht den Request an den Yoga-Server weiter.
 
 import { type MutationService, createMutationHandlers } from './mutation-handler.mts';

@@ -1,5 +1,5 @@
-// Bekannte Fehler aus Service und Security auf GraphQLError mit Code abbilden, wie im
-// Beispiel der Vorlesung. Yoga uebernimmt sie in "errors"; andere Fehler maskiert Yoga.
+// Bekannte Service- und Security-Fehler als GraphQLError mit Code ausgeben.
+// Yoga uebernimmt sie in "errors" und maskiert unbekannte Fehler.
 
 import { ForbiddenError, UnauthorizedError } from '../../security/errors.mts';
 import {

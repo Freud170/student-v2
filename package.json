@@ -7,7 +7,6 @@
   "scripts": {
     "start": "node src/index.mts",
     "dev": "node --watch src/index.mts",
-    "hello": "node --watch src/index.mts",
     "test": "vitest --project unit",
     "test:run": "vitest run --project unit",
     "test:integration": "vitest run --project integration",

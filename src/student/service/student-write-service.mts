@@ -101,7 +101,7 @@ export class StudentWriteService {
 
     /**
      * Loescht einen Studierenden. Ungueltige oder unbekannte IDs sind kein Fehler, weil
-     * DELETE idempotent ist (wie im Beispiel der Vorlesung).
+     * der Loeschaufruf auch ohne Treffer erfolgreich abgeschlossen wird.
      * @returns true, falls ein Studierender geloescht wurde, sonst false
      */
     async delete(id: number): Promise<boolean> {
