@@ -1,0 +1,34 @@
+' Lesender Service (src/student/service/student-service.mts)
+@startuml Service lesend
+
+interface Promise<T>
+
+package student {
+  package entity {
+    class Student <<type>>
+  }
+
+  package repository {
+    class StudentRepository << entity >>
+    object buildWhere <<function>>
+    StudentRepository ..> buildWhere
+  }
+
+  package service #DDDDDD {
+    exception NotFoundError
+
+    class StudentService << control >> {
+      + async findById(id: number): Promise<Student>
+      + async find(params?: Suchparameter): Promise<Student[]>
+    }
+
+    StudentService .up.> NotFoundError
+    StudentService .up.> Promise
+    StudentService ..> Student
+    StudentService o--> "1" StudentRepository: repository
+  }
+}
+
+hide empty members
+
+@enduml

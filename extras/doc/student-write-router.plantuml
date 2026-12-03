@@ -1,0 +1,52 @@
+' Schreibender REST-Router (src/student/router/student-write-router.mts)
+@startuml Router schreibend
+
+interface Promise<T>
+
+package hono {
+  class Context<E, P, I>
+  class Response
+}
+
+package security {
+  object "rolesRequired(...roles): MiddlewareHandler" as rolesRequired <<function>>
+}
+
+package student {
+  package validation {
+    object StudentNeuSchema <<zod>>
+  }
+
+  package service {
+    class StudentWriteService << control >>
+    exception VersionRequiredError
+  }
+
+  package router #DDDDDD {
+    object "post('/', async handler): Response" as post <<function>>
+    object "put('/:id', async handler): Response" as put <<function>>
+    object "delete('/:id', async handler): Response" as delete <<function>>
+
+    post .down[hidden].> put
+    put .down[hidden].> delete
+
+    post .up.> Promise
+    post .right.> Context
+    post .right.> StudentWriteService
+    post .left.> rolesRequired
+    post .down.> StudentNeuSchema
+
+    put .right.> Context
+    put .right.> StudentWriteService
+    put .left.> rolesRequired
+    put .down.> VersionRequiredError
+
+    delete .right.> Response
+    delete .right.> StudentWriteService
+    delete .left.> rolesRequired
+  }
+}
+
+hide empty members
+
+@enduml

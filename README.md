@@ -875,6 +875,23 @@ Die erwarteten 404-Antworten zaehlen bei k6 zu `http_req_failed` (ca. 5 %). Beis
 Laufzeit von `jslib.k6.io` und akzeptiert die selbstsignierten Zertifikate wie im Beispiel
 der Vorlesung mit `insecureSkipTLSVerify`.
 
+## Dokumentation mit AsciiDoctor und PlantUML
+
+Das Projekthandbuch `extras/doc/projekthandbuch.adoc` ist in AsciiDoc geschrieben und
+bindet UML-Diagramme aus `extras/doc/*.plantuml` ein: Use Cases, Komponenten,
+Klassendiagramme der Router und Services, ein Sequenzdiagramm fuer `GET /rest/:id` und
+das ER-Diagramm. Die HTML-Fassung wird so erzeugt (Ergebnis git-ignoriert):
+
+```powershell
+pnpm run asciidoctor   # -> extras/doc/html/projekthandbuch.html
+```
+
+`asciidoctor-kroki` laesst die Diagramme vom oeffentlichen Server <https://kroki.io>
+rendern; das HTML verlinkt die SVG-Grafiken dort, daher ist zum Erzeugen und Ansehen
+eine Internetverbindung noetig. In VS Code zeigt die AsciiDoc-Erweiterung eine Vorschau
+mit `Strg+Shift+V` (dafuer in ihren Einstellungen Kroki aktivieren), die
+PlantUML-Erweiterung mit `Alt+D`.
+
 ## Abhängigkeiten und Sicherheitslücken
 
 ```powershell
@@ -1009,7 +1026,8 @@ GraphQL-Queries mit GraphQL Yoga (#34) lesen Studierende per ID und Suche unter
 `POST /graphql`; Unit-, Integrations- und Bruno-Tests decken Treffer, Felder und
 `BAD_USER_INPUT` ab. GraphQL-Mutationen fuer Anlegen, Aendern und Loeschen mit Rollenpruefung
 sind umgesetzt (#35); Unit- und Integrationstests pruefen Rollen und Fehlercodes.
-Ein Lasttest mit Grafana k6 deckt REST und GraphQL ab (#36).
+Ein Lasttest mit Grafana k6 deckt REST und GraphQL ab (#36). Das Projekthandbuch mit
+AsciiDoctor und PlantUML beschreibt Architektur, Schnittstellen und Datenmodell (#37).
 
 ## Team
 

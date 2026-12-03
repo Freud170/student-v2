@@ -1,0 +1,123 @@
+= Projekthandbuch student-v2
+Freud170; JM01332
+:doctype: book
+:toc: left
+:sectanchors:
+:sectlinks:
+:sectnums:
+:source-highlighter: highlight.js
+:icons: font
+
+// Aufgabe 3, Hochschule Karlsruhe, Modul Software Engineering
+// HTML erzeugen: pnpm run asciidoctor  →  extras/doc/html/projekthandbuch.html
+// Die PlantUML-Diagramme rendert asciidoctor-kroki ueber https://kroki.io
+
+== Der Applikationsserver
+
+=== Der Applikationsserver im Überblick
+
+Der Appserver verwaltet Studierende mit ihrer Adresse und ihren Prüfungsleistungen.
+Lesen ist ohne Anmeldung möglich. Zum Anlegen und Ändern braucht man ein Token von
+Keycloak mit der Rolle `admin` oder `student`; Löschen und das Neuladen der Testdaten
+sind nur mit der Rolle `admin` erlaubt.
+
+.Use Cases
+[plantuml,use-cases,svg]
+----
+include::use-cases.plantuml[]
+----
+
+Anfragen kommen über REST (`/rest`) oder GraphQL (`/graphql`) bei der Hono-App an.
+Bei schreibenden Zugriffen prüft die Middleware `rolesRequired()` bzw. der
+GraphQL-Resolver das Token mit _jose_ gegen die Schlüssel von Keycloak. Router und
+Resolver nutzen dieselben Services; nur das `StudentRepository` greift mit _Drizzle_
+auf die PostgreSQL-Datenbank zu.
+
+.Komponentendiagramm
+[plantuml,komponenten,svg]
+----
+include::komponenten.plantuml[]
+----
+
+=== Die REST-Schnittstelle
+
+Der lesende Router bietet `GET /rest/:id` und `GET /rest?…` mit Suchparametern
+(z. B. `nachname`, `plz`). Die Antwort ist ein `StudentDTO` ohne interne IDs.
+Bei `GET /rest/:id` wird die Version als `ETag` gesendet; mit passendem
+`If-None-Match` antwortet der Server mit `304 Not Modified`.
+
+.Router für Lesezugriffe an der REST-Schnittstelle
+[plantuml,student-router,svg]
+----
+include::student-router.plantuml[]
+----
+
+Das Sequenzdiagramm zeigt den Weg einer Anfrage durch die Schichten. Fehler wie
+ein nicht vorhandener Studierender werden im Service als `NotFoundError` geworfen
+und von der globalen Fehlerbehandlung in `404` mit _Problem Details_ (RFC 9457)
+umgewandelt.
+
+."Sequenzdiagramm" mit den Methodenaufrufen
+[plantuml,sequenzdiagramm,svg]
+----
+include::sequenzdiagramm.plantuml[]
+----
+
+Der schreibende Router bietet `POST /rest` (201 mit `Location`), `PUT /rest/:id`
+mit `If-Match` (428 ohne, 412 bei veralteter Version) und `DELETE /rest/:id`
+(immer 204). Neue Daten prüft das Zod-Schema `StudentNeuSchema`; Verstöße führen
+zu `422`.
+
+.Router für Schreibzugriffe an der REST-Schnittstelle
+[plantuml,student-write-router,svg]
+----
+include::student-write-router.plantuml[]
+----
+
+=== Die Geschäftslogik
+
+Der `StudentService` sucht über das Repository nach ID oder nach Suchparametern
+und wirft einen `NotFoundError`, wenn es keinen Treffer gibt.
+
+."StudentService" von der Geschäftslogik
+[plantuml,StudentService,svg]
+----
+include::StudentService.plantuml[]
+----
+
+Der `StudentWriteService` prüft beim Anlegen und Ändern, ob Matrikelnummer, Email
+oder Username schon vergeben sind (`UniqueError`), und vergleicht beim Ändern die
+Version (`VersionInvalidError`, `VersionOutdatedError`). Das Löschen ist
+idempotent.
+
+."StudentWriteService" von der Geschäftslogik
+[plantuml,StudentWriteService,svg]
+----
+include::StudentWriteService.plantuml[]
+----
+
+=== ER-Diagramm
+
+Ein Studierender hat genau eine Adresse (1:1) und beliebig viele
+Prüfungsleistungen (1:N). Beim Löschen eines Studierenden werden Adresse und
+Prüfungsleistungen per `ON DELETE CASCADE` mitgelöscht. Matrikelnummer (6-stellig)
+und Email sind eindeutig, die Note ist auf die zulässigen Notenstufen beschränkt.
+
+.ER-Diagramm
+[plantuml,ER-Diagramm,svg]
+----
+include::ER-Diagramm.plantuml[]
+----
+
+== Programmierrichtlinien für TypeScript und JavaScript
+
+Für die Programmierung mit *TypeScript* und *JavaScript* sind folgende
+Styleguides empfehlenswert:
+
+[horizontal]
+_E-Book zu TypeScript_:: https://github.com/gibbok/typescript-book
+_Google_:: https://google.github.io/styleguide/tsguide.html
+_Microsoft_:: https://github.com/Microsoft/TypeScript/wiki/Coding-guidelines
+
+Im Projekt werden Formatierung und Regeln durch _Oxfmt_ und _Oxlint_ geprüft,
+auch in der CI mit GitHub Actions.

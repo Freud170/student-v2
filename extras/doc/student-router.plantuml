@@ -1,0 +1,39 @@
+' Lesender REST-Router (src/student/router/student-router.mts)
+@startuml Router lesend
+
+interface Promise<T>
+
+package hono {
+  class Context<E, P, I>
+  class Response
+}
+
+package student {
+  package service {
+    class StudentService << control >>
+  }
+
+  package router #DDDDDD {
+    object "get('/:id', async handler): Response" as getById <<function>>
+    object "get('/', async handler): Response" as get <<function>>
+    object "toStudentDTO(student): StudentDTO" as toStudentDTO <<function>>
+
+    getById .down[hidden].> get
+
+    getById .up.> Promise
+    getById .right.> Context
+    getById .right.> Response
+    getById .right.> StudentService
+    getById .down.> toStudentDTO
+
+    get .up.> Promise
+    get .right.> Context
+    get .right.> Response
+    get .right.> StudentService
+    get .down.> toStudentDTO
+  }
+}
+
+hide empty members
+
+@enduml

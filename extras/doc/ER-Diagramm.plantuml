@@ -1,0 +1,45 @@
+' ER-Diagramm der Tabellen im Schema "student"
+' (siehe extras/compose/postgres/init/student/sql/create-table.sql)
+@startuml ER Diagramm
+
+' den Kreis mit dem Buchstaben vor dem Namen ausblenden
+hide circle
+
+' Probleme mit Kraehenfuessen vermeiden
+skinparam linetype ortho
+
+entity "student" {
+  * id: integer <<generated>>
+  --
+  * version: integer
+  * matrikelnummer: text <<unique>>
+  * nachname: text
+  * vorname: text
+  * email: text <<unique>>
+  * username: text
+  * erzeugt: timestamp
+  * aktualisiert: timestamp
+}
+
+entity "adresse" {
+  * id: integer <<generated>>
+  --
+  * plz: text
+  * ort: text
+  * **student_id**: integer <<FK>> <<unique>>
+}
+
+entity "pruefungsleistung" {
+  * id: integer <<generated>>
+  --
+  * modul: text
+  * note: numeric(2,1)
+  * semester: text
+  * **student_id**: integer <<FK>>
+}
+
+' 1:1 Adresse und 1:N Pruefungsleistung, jeweils ON DELETE CASCADE
+student ||..|| adresse
+student ||..o{ pruefungsleistung
+
+@enduml
