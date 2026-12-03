@@ -1,0 +1,24 @@
+info:
+  name: Seite hinter dem Ende
+  type: http
+  seq: 12
+
+http:
+  method: GET
+  url: "{{restUrl}}?nachname=muster&page=3&size=1"
+  headers:
+    - name: Accept
+      value: application/json
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

@@ -16,10 +16,10 @@ runtime:
     - expression: res.status
       operator: eq
       value: "200"
-    - expression: res.body
+    - expression: res.body.content
       operator: length
       value: "1"
-    - expression: res.body[0].vorname
+    - expression: res.body.content[0].vorname
       operator: eq
       value: Erika
 

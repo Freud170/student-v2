@@ -20,6 +20,7 @@ package student {
     class StudentService << control >> {
       + async findById(id: number): Promise<Student>
       + async find(params?: Suchparameter): Promise<Student[]>
+      + async findPage(params: Suchparameter, pageable: Pageable): Promise<Slice<Student>>
     }
 
     StudentService .up.> NotFoundError

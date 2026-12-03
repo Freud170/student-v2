@@ -32,7 +32,9 @@ const student: Student = {
 const setup = () => {
     const service = {
         findById: vi.fn<StudentService['findById']>().mockResolvedValue(student),
-        find: vi.fn<StudentService['find']>().mockResolvedValue([student]),
+        findPage: vi
+            .fn<StudentService['findPage']>()
+            .mockResolvedValue({ content: [student], totalElements: 1 }),
     };
     const router = new Hono().route('/', createStudentRouter(service));
     router.onError(createErrorHandler(pino({ level: 'silent' })));
@@ -131,26 +133,56 @@ describe('GET /:id mit ETag', () => {
 });
 
 describe('GET / mit Query-Parametern', () => {
+    test('Paging wird von Suchfiltern getrennt und Seitenzahl aus allen Treffern berechnet', async () => {
+        const { router, service } = setup();
+        service.findPage.mockResolvedValue({ content: [student], totalElements: 5 });
+        const response = await router.request('/?page=3&size=2&nachname=muster');
+        expect(response.status).toBe(200);
+        expect(service.findPage).toHaveBeenCalledExactlyOnceWith(
+            { nachname: 'muster' },
+            { number: 2, size: 2 },
+        );
+        await expect(response.json()).resolves.toMatchObject({
+            content: [{ id: 1, pruefungsleistungen: [{ note: 1.3 }] }],
+            page: { number: 2, size: 2, totalElements: 5, totalPages: 3 },
+        });
+    });
+
+    test('ungueltiges Paging erreicht den Service mit Standardwerten', async () => {
+        const { router, service } = setup();
+        const response = await router.request('/?page=-2&size=101');
+        expect(response.status).toBe(200);
+        expect(service.findPage).toHaveBeenCalledExactlyOnceWith({}, { number: 0, size: 5 });
+    });
+});
+
+describe('GET / mit Suchfiltern', () => {
     test('Suchparameter werden an den Service weitergegeben', async () => {
         const { router, service } = setup();
         const response = await router.request('/?nachname=muster&plz=76133');
 
         expect(response.status).toBe(200);
-        expect(service.find).toHaveBeenCalledExactlyOnceWith({ nachname: 'muster', plz: '76133' });
-        await expect(response.json()).resolves.toMatchObject([{ id: 1, nachname: 'Mustermann' }]);
+        expect(service.findPage).toHaveBeenCalledExactlyOnceWith(
+            { nachname: 'muster', plz: '76133' },
+            { number: 0, size: 5 },
+        );
+        await expect(response.json()).resolves.toMatchObject({
+            content: [{ id: 1, nachname: 'Mustermann' }],
+            page: { number: 0, size: 5, totalElements: 1, totalPages: 1 },
+        });
     });
 
-    test('ohne Suchparameter werden alle Studierenden gesucht', async () => {
+    test('ohne Suchparameter wird die erste Seite gesucht', async () => {
         const { router, service } = setup();
         const response = await router.request('/');
 
         expect(response.status).toBe(200);
-        expect(service.find).toHaveBeenCalledExactlyOnceWith({});
+        expect(service.findPage).toHaveBeenCalledExactlyOnceWith({}, { number: 0, size: 5 });
     });
 
     test('NotFoundError aus dem Service liefert 404', async () => {
         const { router, service } = setup();
-        service.find.mockRejectedValue(new NotFoundError('keine Treffer'));
+        service.findPage.mockRejectedValue(new NotFoundError('keine Treffer'));
         const response = await router.request('/?nachname=gibtsnicht');
 
         expect(response.status).toBe(NOT_FOUND);
@@ -158,7 +190,7 @@ describe('GET / mit Query-Parametern', () => {
 
     test('andere Fehler werden nicht als 404 verschleiert', async () => {
         const { router, service } = setup();
-        service.find.mockRejectedValue(new Error('DB weg'));
+        service.findPage.mockRejectedValue(new Error('DB weg'));
         const response = await router.request('/');
 
         expect(response.status).toBe(500);

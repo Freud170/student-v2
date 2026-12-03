@@ -1,4 +1,5 @@
-import { type SQL, and, asc, eq, ne, sql } from 'drizzle-orm';
+import { type Pageable, type Slice } from '../service/pageable.mts';
+import { type SQL, and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
 import { adresseTable, pruefungsleistungTable, studentTable } from '../../db/schema.mts';
 import { type Database } from '../../config/db.mts';
 import { type Student } from '../entity/student.mts';
@@ -137,8 +138,45 @@ export class StudentRepository {
         return this.#find(buildWhere(params));
     }
 
-    async #find(where: SQL | undefined): Promise<Student[]> {
-        const rows = await this.#db
+    /** Zaehlt und begrenzt Studierende, bevor die 1:N-Beziehung geladen wird. */
+    findPage(params: Suchparameter, { number, size }: Pageable): Promise<Slice<Student>> {
+        const where = buildWhere(params);
+        return this.#db.transaction(
+            async (tx) => {
+                const [total] = await tx
+                    .select({ count: count() })
+                    .from(studentTable)
+                    .leftJoin(adresseTable, eq(studentTable.id, adresseTable.studentId))
+                    .where(where);
+                const ids = await tx
+                    .select({ id: studentTable.id })
+                    .from(studentTable)
+                    .leftJoin(adresseTable, eq(studentTable.id, adresseTable.studentId))
+                    .where(where)
+                    .orderBy(asc(studentTable.id))
+                    .limit(size)
+                    .offset(number * size);
+                const content =
+                    ids.length === 0
+                        ? []
+                        : await this.#find(
+                              inArray(
+                                  studentTable.id,
+                                  ids.map(({ id }) => id),
+                              ),
+                              tx,
+                          );
+                return { content, totalElements: total?.count ?? 0 };
+            },
+            { isolationLevel: 'repeatable read', accessMode: 'read only' },
+        );
+    }
+
+    async #find(
+        where: SQL | undefined,
+        db: Pick<Database['db'], 'select'> = this.#db,
+    ): Promise<Student[]> {
+        const rows = await db
             .select({
                 student: studentTable,
                 adresse: adresseTable,
