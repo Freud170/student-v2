@@ -46,6 +46,8 @@ export const createGraphqlRouter = (
     const yoga = createYoga({
         schema: createSchema({ typeDefs, resolvers }),
         graphqlEndpoint: '/graphql',
+        // Auch im Entwicklungsmodus keine internen Fehlerdetails an Clients senden.
+        maskedErrors: { isDev: false },
         // Pino protokolliert bereits jeden Request; keine Ausgabe von Yoga auf der Konsole
         logging: false,
     });

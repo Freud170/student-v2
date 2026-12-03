@@ -153,7 +153,7 @@ Problem Details; 404 und unerwartete 500 liefern einfache JSON-Fehlermeldungen.
 **GraphQL:** Queries und Mutationen stehen im [Schema](src/student/graphql/schema.mts).
 IDs bestehen aus Dezimalziffern. Bekannte Resolver-Fehler stehen im Feld `errors`
 mit `BAD_USER_INPUT`, `UNAUTHENTICATED` oder `FORBIDDEN`; interne Details werden
-maskiert.
+auch bei `NODE_ENV=development` maskiert.
 
 ## Prüfungen
 
