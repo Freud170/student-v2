@@ -25,14 +25,20 @@ const nachnamenNichtVorhanden = ['qqq', 'xxx', 'yyy', 'zzz'];
 
 // CLIENT_SECRET und Passwort aus der vorhandenen, git-ignorierten Test-.env lesen;
 // open() ist nur im "init"-Kontext von k6 erlaubt, d.h. ausserhalb der Funktionen
+// dotenv-Syntax ohne Node-Module: Kommentare, export und mehrzeilige zitierte Werte.
+const envAssignment =
+    /^\s*(?:export\s+)?([\w.-]+)(?:\s*=\s*?|:\s+?)(\s*'(?:\\'|[^'])*'|\s*"(?:\\"|[^"])*"|\s*`(?:\\`|[^`])*`|[^#\r\n]+)?\s*(?:#.*)?$/gmu;
 const env = Object.fromEntries(
-    open('../integration/.env')
-        .split(/\r?\n/u)
-        .filter((line) => /^[A-Z_]+=/u.test(line))
-        .map((line) => {
-            const index = line.indexOf('=');
-            return [line.slice(0, index), line.slice(index + 1).trim()];
-        }),
+    [...open('../integration/.env').replace(/\r\n?/gu, '\n').matchAll(envAssignment)].map(
+        (match) => {
+            const raw = (match[2] ?? '').trim();
+            const value = raw.replace(/^(['"`])([\s\S]*)\1$/u, '$2');
+            return [
+                match[1],
+                raw.startsWith('"') ? value.replace(/\\n/gu, '\n').replace(/\\r/gu, '\r') : value,
+            ];
+        },
+    ),
 ) as Record<string, string | undefined>;
 
 type SetupData = { accessToken: string; refreshToken: string };

@@ -206,6 +206,8 @@ zu 40 virtuellen Benutzern. Es verwendet `test/integration/.env`, setzt Testdate
 vor und nach dem Lauf zurück und meldet die Testsitzung ab. Auch nach Resetfehlern
 wird der Logout versucht; nur HTTP 204 bestätigt die Abmeldung. Es gelten
 dieselben Voraussetzungen wie für Integrationstests.
+Anführungszeichen, Kommentare und `export` in der gemeinsamen `.env` werden
+wie bei den Integrationstests verarbeitet.
 
 ```powershell
 Push-Location test/lasttest

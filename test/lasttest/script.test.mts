@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { execFile } from 'node:child_process';
+import { parse } from 'dotenv';
 import process from 'node:process';
 import { promisify } from 'node:util';
 
@@ -10,8 +11,15 @@ type Scenario = {
     resetStatus?: number;
     logoutStatus?: number;
     resetThrows?: boolean;
+    env?: string;
 };
-type Result = { calls: string[]; logs: string[]; error?: string; tokens?: object };
+type Result = {
+    calls: string[];
+    logs: string[];
+    error?: string;
+    tokens?: object;
+    credentials?: Record<string, string>[];
+};
 
 // Node laedt das unveraenderte k6-Skript; nur k6-Module und open() werden ersetzt.
 // Der eigene Prozess verhindert, dass Loader-Hooks andere Unit-Tests beeinflussen.
@@ -21,12 +29,14 @@ const runLifecycle = async (scenario: Scenario): Promise<Result> => {
         const scenario = JSON.parse(process.argv[2]);
         const calls = [];
         const logs = [];
-        globalThis.open = () => 'CLIENT_SECRET=fake-secret\\nTEST_ADMIN_PASSWORD=fake-password';
+        const credentials = [];
+        globalThis.open = () => scenario.env ?? 'CLIENT_SECRET=fake-secret\\nTEST_ADMIN_PASSWORD=fake-password';
         globalThis.http = {
             TLS_1_3: 'tls1.3',
             post(url, body) {
                 const logout = url.endsWith('/logout');
                 calls.push(logout ? 'logout:' + body.refresh_token : 'login');
+                if (scenario.env !== undefined) credentials.push(body);
                 return { status: logout ? scenario.logoutStatus ?? 204 : scenario.loginStatus ?? 200,
                     body: JSON.stringify({ access_token: 'fake-access', refresh_token: 'fake-refresh' }) };
             },
@@ -52,6 +62,7 @@ const runLifecycle = async (scenario: Scenario): Promise<Result> => {
         const write = console.log;
         console.log = (message) => logs.push(message);
         const result = { calls, logs };
+        if (scenario.env !== undefined) result.credentials = credentials;
         try {
             result.tokens = hooks[scenario.phase]({ accessToken: 'fake-access', refreshToken: 'fake-refresh' });
         } catch (error) { result.error = error.message; }
@@ -125,4 +136,52 @@ describe('k6 Logoutfehler', () => {
             expect(result.logs).toStrictEqual([]);
         },
     );
+});
+
+describe.each(['setup', 'teardown'] as const)('k6 %s liest dieselbe .env wie dotenv', (phase) => {
+    test.each([
+        ['ohne Anfuehrungszeichen', 'fake=value'],
+        ['doppelte Anfuehrungszeichen', '"fake # value"'],
+        ['einfache Anfuehrungszeichen', "'fake # value'"],
+        ['Backticks', '`fake # value`'],
+        ['Leerzeichen im Wert', '"  fake value  "'],
+        ['Kommentar nach Wert', 'fake-value # comment'],
+        ['Kommentar nach Anfuehrungszeichen', '"fake-value" # comment'],
+        ['Escapes in doppelten Anfuehrungszeichen', '"fake\\nvalue\\rnext"'],
+        ['literale Escapes in einfachen Anfuehrungszeichen', "'fake\\nvalue'"],
+        ['mehrzeiliger Wert', '"fake\nvalue"'],
+        ['leerer Wert', ''],
+    ])('%s', async (_name, value) => {
+        const env = `CLIENT_SECRET=${value}\nTEST_ADMIN_USERNAME=${value}\nTEST_ADMIN_PASSWORD=${value}\n`;
+        const expected = parse(env);
+        const result = await runLifecycle({ phase, env });
+        expect(result.error).toBeUndefined();
+        expect(result.credentials).toHaveLength(1);
+        expect(result.credentials?.[0]).toMatchObject({
+            client_secret: expected['CLIENT_SECRET'],
+            ...(phase === 'setup'
+                ? {
+                      username: expected['TEST_ADMIN_USERNAME'],
+                      password: expected['TEST_ADMIN_PASSWORD'],
+                  }
+                : {}),
+        });
+    });
+
+    test('BOM, CRLF, export, Leerzeichen und doppelte Schluessel', async () => {
+        const env =
+            '\uFEFF# comment\r\nCLIENT_SECRET=old\r\n export CLIENT_SECRET = "fake-secret"\r\n TEST_ADMIN_USERNAME = \'admin\'\r\nTEST_ADMIN_PASSWORD = "fake-password"\r\n';
+        const expected = parse(env);
+        const result = await runLifecycle({ phase, env });
+        expect(result.error).toBeUndefined();
+        expect(result.credentials?.[0]).toMatchObject({
+            client_secret: expected['CLIENT_SECRET'],
+            ...(phase === 'setup'
+                ? {
+                      username: expected['TEST_ADMIN_USERNAME'],
+                      password: expected['TEST_ADMIN_PASSWORD'],
+                  }
+                : {}),
+        });
+    });
 });
