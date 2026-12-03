@@ -92,13 +92,63 @@ describe('GraphQL-Mutation create', () => {
     });
 });
 
-describe('GraphQL-Mutation update und delete', () => {
-    test('update uebergibt die Version wie einen If-Match-Header', async () => {
+describe('GraphQL-Mutation update: ID und Rollen', () => {
+    test.each(['"50"', '"050"', '50'])(
+        'update akzeptiert ID %s und uebergibt die Version wie einen If-Match-Header',
+        async (id) => {
+            const { writeService, mutation } = setup();
+            const body = await mutation(
+                `update(id: ${id}, version: 0, input: ${INPUT}) { version }`,
+            );
+
+            expect(body).toStrictEqual({ data: { update: { version: NEUE_VERSION } } });
+            expect(writeService.update).toHaveBeenCalledExactlyOnceWith(
+                ID,
+                expect.anything(),
+                '"0"',
+            );
+        },
+    );
+
+    test.each(['5e1', '0x32', '50.0', '+50', ' 50 ', '', 'abc', '-50'])(
+        'update mit ungueltiger ID %s: BAD_USER_INPUT ohne Schreibzugriff',
+        async (id) => {
+            const { writeService, checkRoles, mutation, code } = setup();
+            const body = await mutation(
+                `update(id: "${id}", version: 0, input: ${INPUT}) { version }`,
+            );
+
+            expect(code(body)).toBe('BAD_USER_INPUT');
+            expect(body.data).toBeNull();
+            expect(checkRoles).toHaveBeenCalledExactlyOnceWith('Bearer test-token', [
+                'admin',
+                'student',
+            ]);
+            expect(writeService.update).not.toHaveBeenCalled();
+        },
+    );
+
+    test.each([
+        { fehler: new UnauthorizedError(), erwartet: 'UNAUTHENTICATED' },
+        { fehler: new ForbiddenError(), erwartet: 'FORBIDDEN' },
+    ])('update prueft Rollen vor der ID: $erwartet', async ({ fehler, erwartet }) => {
+        const { writeService, checkRoles, mutation, code } = setup();
+        checkRoles.mockRejectedValue(fehler);
+        const body = await mutation(`update(id: "5e1", version: 0, input: ${INPUT}) { version }`);
+
+        expect(code(body)).toBe(erwartet);
+        expect(writeService.update).not.toHaveBeenCalled();
+    });
+});
+
+describe('GraphQL-Mutation update: Service-Fehler', () => {
+    test('update mit unbekanntem Fehler maskiert interne Details', async () => {
         const { writeService, mutation } = setup();
+        writeService.update.mockRejectedValue(new Error('Interne DB-Details'));
         const body = await mutation(`update(id: "50", version: 0, input: ${INPUT}) { version }`);
 
-        expect(body).toStrictEqual({ data: { update: { version: NEUE_VERSION } } });
-        expect(writeService.update).toHaveBeenCalledExactlyOnceWith(ID, expect.anything(), '"0"');
+        expect(body.data).toBeNull();
+        expect(body.errors?.[0]?.message).not.toContain('Interne DB-Details');
     });
 
     test.each([new VersionOutdatedError(), new NotFoundError('unbekannt')])(
@@ -113,7 +163,9 @@ describe('GraphQL-Mutation update und delete', () => {
             expect(code(body)).toBe('BAD_USER_INPUT');
         },
     );
+});
 
+describe('GraphQL-Mutation delete', () => {
     test('delete nur als admin; liefert success', async () => {
         const { writeService, checkRoles, mutation } = setup();
         const body = await mutation('delete(id: "50") { success }');

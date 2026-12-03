@@ -91,14 +91,31 @@ describe('GraphQL-Query student', () => {
         expect(body.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT');
         expect(service.findById).not.toHaveBeenCalled();
     });
+});
 
-    test('andere Fehler werden ohne interne Details maskiert', async () => {
-        const { service, query } = setup();
-        service.findById.mockRejectedValue(new Error('DB-Passwort falsch'));
-        const { body } = await query('{ student(id: "1") { id } }');
+describe('GraphQL-Fehlermaskierung', () => {
+    test.each(['development', 'production', undefined])(
+        'interne Fehler bleiben bei NODE_ENV=%s vollstaendig maskiert',
+        async (environment) => {
+            vi.stubEnv('NODE_ENV', environment);
+            try {
+                const { service, query } = setup();
+                service.findById.mockRejectedValue(new Error('DB-Passwort falsch'));
+                const { body } = await query('{ student(id: "1") { id } }');
 
-        expect(body.errors?.[0]?.message).not.toContain('DB-Passwort');
-    });
+                expect(body.errors).toHaveLength(1);
+                expect(body.errors?.[0]).toMatchObject({
+                    message: 'Unexpected error.',
+                    extensions: { code: 'INTERNAL_SERVER_ERROR' },
+                });
+                expect(body.errors?.[0]?.extensions).not.toHaveProperty('originalError');
+                expect(JSON.stringify(body)).not.toContain('DB-Passwort');
+                expect(JSON.stringify(body)).not.toContain('stack');
+            } finally {
+                vi.unstubAllEnvs();
+            }
+        },
+    );
 });
 
 describe('GraphQL-Query studenten', () => {

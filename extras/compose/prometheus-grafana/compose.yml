@@ -1,4 +1,4 @@
-# Prometheus und Grafana fuer das Monitoring, angelehnt an das Beispiel der Vorlesung.
+# Prometheus und Grafana fuer das lokale Monitoring.
 # Vorher die leere Datei grafana.db anlegen (siehe README, Abschnitt Monitoring).
 # Aufruf:   docker compose up -d --wait
 #             Prometheus: http://localhost:9090   (Targets: http://localhost:9090/targets)
@@ -41,7 +41,8 @@ services:
     image: grafana/grafana:13.2.5
     # Port 3000 belegt schon die App
     ports:
-      - published: 3333
+      - host_ip: 127.0.0.1
+        published: 3333
         target: 3000
     volumes:
       - type: bind

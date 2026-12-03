@@ -1,5 +1,5 @@
-// GraphQL-Schema in SDL ("Schema Definition Language"), angelehnt an das Beispiel der
-// Vorlesung. Gelesen wird ohne Token; Mutationen brauchen ein Bearer-Token.
+// GraphQL-Schema in SDL ("Schema Definition Language").
+// Gelesen wird ohne Token; Mutationen brauchen ein Bearer-Token.
 
 export const typeDefs = /* GraphQL */ `
     "Studierendendaten lesen"

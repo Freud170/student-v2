@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Erzeugt das Projekthandbuch als HTML, angelehnt an scripts/asciidoctor.mts im Beispiel
-// der Vorlesung.
+// Erzeugt das Projekthandbuch mit eingebundenen PlantUML-Diagrammen als HTML.
 // Aufruf:   pnpm run asciidoctor
 // Ergebnis: extras/doc/html/projekthandbuch.html (git-ignoriert)
 

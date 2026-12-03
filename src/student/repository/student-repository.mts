@@ -1,9 +1,11 @@
+import { DrizzleQueryError, type SQL, and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
 import { type Pageable, type Slice } from '../service/pageable.mts';
-import { type SQL, and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
 import { adresseTable, pruefungsleistungTable, studentTable } from '../../db/schema.mts';
 import { type Database } from '../../config/db.mts';
+import { DatabaseError } from 'pg';
 import { type Student } from '../entity/student.mts';
 import { type Suchparameter } from '../service/suchparameter.mts';
+import { UniqueError } from '../service/errors.mts';
 import { buildWhere } from './build-where.mts';
 
 // Daten fuer INSERT ohne generierte Spalten (id, version) und ohne Fremdschluessel
@@ -23,6 +25,33 @@ export type StudentUpdate = {
 // Spalten, die eindeutig sein muessen (UNIQUE bzw. fachlich eindeutig)
 export type UniqueSpalte = 'email' | 'matrikelnummer' | 'username';
 
+// Nur bekannte Constraints des Aggregats als fachlichen Konflikt behandeln.
+// SQL, Parameter und PostgreSQL-Detailmeldungen bleiben im urspruenglichen Fehler.
+const throwWriteError = (
+    err: unknown,
+    student: Pick<StudentCreate['student'], UniqueSpalte>,
+): never => {
+    const cause = err instanceof DrizzleQueryError ? err.cause : err;
+    if (
+        cause instanceof DatabaseError &&
+        cause.code === '23505' &&
+        cause.schema === 'student' &&
+        cause.table === 'student'
+    ) {
+        const constraints = {
+            student_email_key: 'email',
+            student_matrikelnummer_key: 'matrikelnummer',
+            student_username_key: 'username',
+        } as const;
+        for (const [constraint, spalte] of Object.entries(constraints)) {
+            if (cause.constraint === constraint) {
+                throw new UniqueError(spalte, student[spalte]);
+            }
+        }
+    }
+    throw err;
+};
+
 /** Persistenzzugriff auf das Student-Aggregate ueber den gemeinsamen Drizzle-Client. */
 export class StudentRepository {
     readonly #db: Database['db'];
@@ -34,27 +63,31 @@ export class StudentRepository {
     /** Legt Student, Adresse und Pruefungsleistungen in einer Transaktion an. */
     async create({ student, adresse, pruefungsleistungen }: StudentCreate): Promise<number> {
         // Schlaegt ein INSERT fehl, wird die ganze Transaktion zurueckgerollt.
-        return await this.#db.transaction(async (tx) => {
-            const [row] = await tx
-                .insert(studentTable)
-                .values(student)
-                .returning({ id: studentTable.id });
-            if (row === undefined) {
-                throw new Error('Der Studierende wurde nicht angelegt.');
-            }
-            const studentId = row.id;
+        try {
+            return await this.#db.transaction(async (tx) => {
+                const [row] = await tx
+                    .insert(studentTable)
+                    .values(student)
+                    .returning({ id: studentTable.id });
+                if (row === undefined) {
+                    throw new Error('Der Studierende wurde nicht angelegt.');
+                }
+                const studentId = row.id;
 
-            await tx.insert(adresseTable).values({ ...adresse, studentId });
-            // Ein INSERT mit leerer Werteliste waere ungueltiges SQL
-            if (pruefungsleistungen.length > 0) {
-                await tx.insert(pruefungsleistungTable).values(
-                    pruefungsleistungen.map((leistung) => {
-                        return { ...leistung, studentId };
-                    }),
-                );
-            }
-            return studentId;
-        });
+                await tx.insert(adresseTable).values({ ...adresse, studentId });
+                // Ein INSERT mit leerer Werteliste waere ungueltiges SQL
+                if (pruefungsleistungen.length > 0) {
+                    await tx.insert(pruefungsleistungTable).values(
+                        pruefungsleistungen.map((leistung) => {
+                            return { ...leistung, studentId };
+                        }),
+                    );
+                }
+                return studentId;
+            });
+        } catch (err) {
+            return throwWriteError(err, student);
+        }
     }
 
     /**
@@ -66,39 +99,45 @@ export class StudentRepository {
         version: number,
         { student, adresse, pruefungsleistungen }: StudentUpdate,
     ): Promise<number | undefined> {
-        return await this.#db.transaction(async (tx) => {
-            // Der Versionsvergleich muss Teil des UPDATE sein: kein getrenntes Lesen/Schreiben.
-            const [updated] = await tx
-                .update(studentTable)
-                .set({
-                    ...student,
-                    version: sql`${studentTable.version} + 1`,
-                    aktualisiert: sql`now()`,
-                })
-                .where(and(eq(studentTable.id, id), eq(studentTable.version, version)))
-                .returning({ version: studentTable.version });
-            if (updated === undefined) {
-                // Kein Treffer: auch die zugehoerigen Daten bleiben unveraendert.
-                return undefined;
-            }
+        try {
+            return await this.#db.transaction(async (tx) => {
+                // Der Versionsvergleich muss Teil des UPDATE sein: kein getrenntes Lesen/Schreiben.
+                const [updated] = await tx
+                    .update(studentTable)
+                    .set({
+                        ...student,
+                        version: sql`${studentTable.version} + 1`,
+                        aktualisiert: sql`now()`,
+                    })
+                    .where(and(eq(studentTable.id, id), eq(studentTable.version, version)))
+                    .returning({ version: studentTable.version });
+                if (updated === undefined) {
+                    // Kein Treffer: auch die zugehoerigen Daten bleiben unveraendert.
+                    return undefined;
+                }
 
-            // Eine vorhandene Adresse behaelt ihre ID; eine fehlende wird angelegt.
-            await tx
-                .insert(adresseTable)
-                .values({ ...adresse, studentId: id })
-                .onConflictDoUpdate({ target: adresseTable.studentId, set: adresse });
+                // Eine vorhandene Adresse behaelt ihre ID; eine fehlende wird angelegt.
+                await tx
+                    .insert(adresseTable)
+                    .values({ ...adresse, studentId: id })
+                    .onConflictDoUpdate({ target: adresseTable.studentId, set: adresse });
 
-            // Leistungen werden als vollstaendige Liste ohne eigene IDs uebergeben.
-            await tx.delete(pruefungsleistungTable).where(eq(pruefungsleistungTable.studentId, id));
-            if (pruefungsleistungen.length > 0) {
-                await tx.insert(pruefungsleistungTable).values(
-                    pruefungsleistungen.map((leistung) => {
-                        return { ...leistung, studentId: id };
-                    }),
-                );
-            }
-            return updated.version;
-        });
+                // Leistungen werden als vollstaendige Liste ohne eigene IDs uebergeben.
+                await tx
+                    .delete(pruefungsleistungTable)
+                    .where(eq(pruefungsleistungTable.studentId, id));
+                if (pruefungsleistungen.length > 0) {
+                    await tx.insert(pruefungsleistungTable).values(
+                        pruefungsleistungen.map((leistung) => {
+                            return { ...leistung, studentId: id };
+                        }),
+                    );
+                }
+                return updated.version;
+            });
+        } catch (err) {
+            return throwWriteError(err, student);
+        }
     }
 
     /**

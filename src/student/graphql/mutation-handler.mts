@@ -1,6 +1,6 @@
-// Schreibende GraphQL-Resolver mit Rollenpruefung, angelehnt an mutation-handler.mts im
-// Beispiel der Vorlesung. Rollen wie bei REST: create/update admin|student, delete admin.
+// Schreibende GraphQL-Resolver: create/update fuer admin|student, delete nur fuer admin.
 
+import { NotFoundError } from '../service/errors.mts';
 import { type RoleCheck } from '../../security/roles-required.mts';
 import { StudentNeuSchema } from '../validation/student-validation.mts';
 import { type StudentWriteService } from '../service/student-write-service.mts';
@@ -33,6 +33,10 @@ export const createMutationHandlers = (service: MutationService, checkRoles: Rol
         ) =>
             mitFehlerabbildung(async () => {
                 await checkRoles(authorization, ['admin', 'student']);
+                // Vor Number pruefen, damit z.B. "5e1" nicht zu Student 50 fuehrt.
+                if (!/^\d+$/u.test(id)) {
+                    throw new NotFoundError('Ungueltige ID');
+                }
                 const neueVersion = await service.update(Number(id), input, `"${version}"`);
                 return { version: neueVersion };
             }),

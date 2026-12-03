@@ -33,7 +33,7 @@ export const createContainer = (
             logger.child({ service: 'StudentWriteService' }),
             studentRepository,
         ),
-        dbPopulate: createDbPopulate(database, config.db, logger.child({ module: 'populate' })),
+        dbPopulate: createDbPopulate(config.db, logger.child({ module: 'populate' })),
     };
 };
 

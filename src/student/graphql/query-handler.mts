@@ -1,5 +1,5 @@
 // Lesende GraphQL-Resolver: rufen den vorhandenen StudentService auf und bilden
-// NotFoundError auf einen GraphQLError ab (wie query-handler.mts im Beispiel der Vorlesung).
+// NotFoundError auf einen GraphQLError ab.
 
 import { type StudentDTO, toStudentDTO } from '../router/student-dto.mts';
 import { NotFoundError } from '../service/errors.mts';

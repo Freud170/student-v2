@@ -30,6 +30,7 @@ export const studentTable = studentSchema.table(
         index('student_nachname_idx').using('btree', table.nachname.asc().nullsLast()),
         unique('student_email_key').on(table.email),
         unique('student_matrikelnummer_key').on(table.matrikelnummer),
+        unique('student_username_key').on(table.username),
         check('student_matrikelnummer_check', sql`(matrikelnummer ~ '^\\d{6}$'::text)`),
     ],
 );

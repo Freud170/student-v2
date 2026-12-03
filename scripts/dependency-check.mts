@@ -84,6 +84,7 @@ console.log('');
 exec(`${script} ${options}`, (err, stdout, stderr) => {
     console.log(stdout);
     if (err) {
+        process.exitCode = typeof err.code === 'number' && err.code > 0 ? err.code : 1;
         console.error(`Dependency Check ist mit Exit-Code ${err.code} beendet worden.`);
         console.error(stderr.replaceAll(nvdApiKey, '***'));
     }

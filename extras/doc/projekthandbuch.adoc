@@ -8,7 +8,7 @@ Freud170; JM01332
 :source-highlighter: highlight.js
 :icons: font
 
-// Aufgabe 3, Hochschule Karlsruhe, Modul Software Engineering
+// Hochschule Karlsruhe, Modul Software Engineering
 // HTML erzeugen: pnpm run asciidoctor  →  extras/doc/html/projekthandbuch.html
 // Die PlantUML-Diagramme rendert asciidoctor-kroki ueber https://kroki.io
 
@@ -30,8 +30,9 @@ include::use-cases.plantuml[]
 Anfragen kommen über REST (`/rest`) oder GraphQL (`/graphql`) bei der Hono-App an.
 Bei schreibenden Zugriffen prüft die Middleware `rolesRequired()` bzw. der
 GraphQL-Resolver das Token mit _jose_ gegen die Schlüssel von Keycloak. Router und
-Resolver nutzen dieselben Services; nur das `StudentRepository` greift mit _Drizzle_
-auf die PostgreSQL-Datenbank zu.
+Resolver nutzen dieselben Services; fachliche Datenzugriffe erfolgen mit _Drizzle_
+im `StudentRepository`. Readiness und der administrative Testdatenreset verwenden
+eigene Datenbankzugriffe.
 
 .Komponentendiagramm
 [plantuml,komponenten,svg]
@@ -61,8 +62,10 @@ include::student-router.plantuml[]
 
 Das Sequenzdiagramm zeigt den Weg einer Anfrage durch die Schichten. Fehler wie
 ein nicht vorhandener Studierender werden im Service als `NotFoundError` geworfen
-und von der globalen Fehlerbehandlung in `404` mit _Problem Details_ (RFC 9457)
-umgewandelt.
+und von der globalen Fehlerbehandlung in `404` mit `{"msg":"Nicht gefunden"}`
+umgewandelt. Auch unerwartete Fehler liefern eine einfache JSON-Fehlermeldung
+mit Status 500. Validierungs-, Berechtigungs- und Versionsfehler werden als
+`application/problem+json` mit `title`, `statusCode` und `detail` ausgegeben.
 
 ."Sequenzdiagramm" mit den Methodenaufrufen
 [plantuml,sequenzdiagramm,svg]
@@ -74,6 +77,37 @@ Der schreibende Router bietet `POST /rest` (201 mit `Location`), `PUT /rest/:id`
 mit `If-Match` (428 ohne, 412 bei veralteter Version) und `DELETE /rest/:id`
 (immer 204). Neue Daten prüft das Zod-Schema `StudentNeuSchema`; Verstöße führen
 zu `422`.
+
+[[schreibdaten]]
+==== Schreibdaten und Versionsprüfung
+
+POST und PUT erwarten dieselben vollständigen fachlichen Daten:
+
+[source,json]
+----
+{
+  "matrikelnummer": "777777",
+  "nachname": "Neu",
+  "vorname": "Nora",
+  "email": "nora.neu@h-ka.de",
+  "username": "nora",
+  "adresse": { "plz": "76133", "ort": "Karlsruhe" },
+  "pruefungsleistungen": [
+    { "modul": "Softwareengineering", "note": 1.3, "semester": "WS 2026/27" }
+  ]
+}
+----
+
+Unbekannte Felder werden abgelehnt; die Leistungsliste darf leer sein.
+IDs, Version und Zeitstempel verwaltet der Server. PUT ersetzt Adresse und
+Leistungen in einer Transaktion und erhöht die Version nur bei passender
+Ausgangsversion. Der Versionsvergleich ist Teil des UPDATE in der Datenbank.
+
+Für PUT einen starken ETag wie `"0"` aus einem GET mit
+`Accept-Encoding: identity` verwenden. Fehlendes `If-Match` ergibt 428,
+ungültige oder veraltete Versionen 412. GET vergleicht `If-None-Match` exakt;
+ein durch gzip entstandener schwacher ETag wie `W/"0"` liefert deshalb 200
+statt 304. POST/PUT akzeptieren nur unkomprimierte Bodies, sonst Status 415.
 
 .Router für Schreibzugriffe an der REST-Schnittstelle
 [plantuml,student-write-router,svg]
@@ -94,8 +128,9 @@ include::StudentService.plantuml[]
 
 Der `StudentWriteService` prüft beim Anlegen und Ändern, ob Matrikelnummer, Email
 oder Username schon vergeben sind (`UniqueError`), und vergleicht beim Ändern die
-Version (`VersionInvalidError`, `VersionOutdatedError`). Das Löschen ist
-idempotent.
+Version (`VersionInvalidError`, `VersionOutdatedError`). Unique-Constraints
+sichern auch konkurrierende Schreibzugriffe ab; das Repository bildet bekannte
+Verletzungen nach dem Rollback auf `UniqueError` ab. Das Löschen ist idempotent.
 
 ."StudentWriteService" von der Geschäftslogik
 [plantuml,StudentWriteService,svg]
@@ -105,10 +140,12 @@ include::StudentWriteService.plantuml[]
 
 === ER-Diagramm
 
-Ein Studierender hat genau eine Adresse (1:1) und beliebig viele
-Prüfungsleistungen (1:N). Beim Löschen eines Studierenden werden Adresse und
+Die Anwendung verlangt beim Schreiben genau eine Adresse (1:1) und erlaubt
+beliebig viele Prüfungsleistungen (1:N). Der eindeutige Fremdschlüssel sichert
+datenbankseitig höchstens eine Adresse pro Studierendem ab. Beim Lesen kann
+eine Adresse fehlen. Beim Löschen eines Studierenden werden Adresse und
 Prüfungsleistungen per `ON DELETE CASCADE` mitgelöscht. Matrikelnummer (6-stellig)
-und Email sind eindeutig, die Note ist auf die zulässigen Notenstufen beschränkt.
+und Email sowie Username sind eindeutig, die Note ist auf die zulässigen Notenstufen beschränkt.
 
 .ER-Diagramm
 [plantuml,ER-Diagramm,svg]

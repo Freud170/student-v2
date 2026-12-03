@@ -1,4 +1,4 @@
-# Konfiguration von Prometheus, angelehnt an das Beispiel der Vorlesung
+# Prometheus fragt die HTTPS-Metriken der lokalen Anwendung ab.
 
 global:
   # Wie oft die Metriken abgefragt ("gescrapet") werden

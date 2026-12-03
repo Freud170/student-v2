@@ -1,5 +1,4 @@
-// Metriken fuer Prometheus, angelehnt an src/monitoring/prometheus-metrics.mts im Beispiel
-// der Vorlesung. Die Metriken liegen in der globalen Registry "register" des Clients.
+// HTTP- und Node-Metriken in der globalen Registry "register" des Prometheus-Clients.
 import { Counter, Histogram, collectDefaultMetrics } from '@prometheus-io/client';
 import { defineMiddleware } from 'hono/factory';
 import { routePath } from 'hono/route';
@@ -29,7 +28,7 @@ const httpRequestDurationSeconds = new Histogram({
 
 /**
  * Middleware, die fuer jeden Request Anzahl und Dauer erfasst.
- * Abweichend vom Beispiel der Vorlesung ist "path" das Routenmuster (z.B. /rest/:id)
+ * Das Label "path" verwendet das Routenmuster (z.B. /rest/:id)
  * statt des konkreten Pfads, damit nicht jede ID eine eigene Zeitreihe erzeugt.
  */
 export const trackMetrics = defineMiddleware(async (c, next) => {

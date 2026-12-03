@@ -24,11 +24,12 @@ blockExoticSubdeps: true
 # https://pnpm.io/settings/dependency-resolution#minimumreleaseage
 minimumReleaseAgeExclude: ["hono@5.0.0-rc.0"]
 
-# GHSA-g3hv-75wg-m249: auf die geprueften ESLint-Abhaengigkeiten begrenzt.
+# Sicherheitsfixes fuer minimatch und cross-spawn in den ESLint-Abhaengigkeiten.
 # Nach einem Update dieser Elternpakete erneut pruefen und moeglichst entfernen.
 overrides:
-  "eslint@10.14.0>minimatch": "11.0.1"
-  "@eslint/config-array@0.23.5>minimatch": "11.0.1"
+  "eslint@10.14.0>minimatch": "11.0.8"
+  "@eslint/config-array@0.23.5>minimatch": "11.0.8"
+  "eslint@10.14.0>cross-spawn": "7.1.0"
 
 lockfile:
   format: v13

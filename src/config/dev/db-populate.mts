@@ -1,10 +1,9 @@
-// Neuladen der Test-DB in der Entwicklung, angelehnt an db-populate.mts im Beispiel der
-// Vorlesung: Tabellen loeschen und neu anlegen (DB-User student), danach die CSV-Dateien
-// importieren (Superuser, weil COPY ... FROM Dateien auf dem DB-Server liest).
+// Testdaten und Identity-Sequenzen gemeinsam ersetzen; Tabellen und Rechte erhalten.
+// COPY ... FROM liest Dateien auf dem DB-Server und benoetigt den Superuser.
 
-import { type Database, createPool } from '../db.mts';
 import { type DbConfig } from '../db-config.mts';
 import { type Logger } from 'pino';
+import { createPool } from '../db.mts';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { readFile } from 'node:fs/promises';
 import { sql } from 'drizzle-orm';
@@ -17,25 +16,20 @@ const readScript = (name: string): Promise<string> => readFile(new URL(name, sql
 export type DbPopulate = () => Promise<void>;
 
 export const createDbPopulate =
-    (database: Pick<Database, 'db'>, config: DbConfig, logger: Logger): DbPopulate =>
+    (config: DbConfig, logger: Logger): DbPopulate =>
     async () => {
         logger.warn('Die DB wird neu geladen');
-        const [dropStatements, createStatements, copyStatements] = await Promise.all([
-            readScript('drop-table.sql'),
-            readScript('create-table.sql'),
+        const [resetStatements, copyStatements] = await Promise.all([
+            readScript('reset-data.sql'),
             readScript('copy-csv.sql'),
         ]);
-
-        // sql.raw: der Inhalt der Skripte wird unveraendert an PostgreSQL geschickt
-        await database.db.transaction(async (tx) => {
-            await tx.execute(sql.raw(dropStatements));
-            await tx.execute(sql.raw(createStatements));
-        });
 
         // Eigener, kurzlebiger Pool fuer den Superuser: nur fuer das Neuladen geoeffnet
         const adminPool = await createPool(config, config.admin, config.adminPasswordFile);
         try {
             await drizzle({ client: adminPool }).transaction(async (tx) => {
+                // Nur lokale SQL-Skripte; ein Importfehler rollt auch TRUNCATE zurueck.
+                await tx.execute(sql.raw(resetStatements));
                 await tx.execute(sql.raw(copyStatements));
             });
         } finally {

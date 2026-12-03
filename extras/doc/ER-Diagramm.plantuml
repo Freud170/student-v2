@@ -16,7 +16,7 @@ entity "student" {
   * nachname: text
   * vorname: text
   * email: text <<unique>>
-  * username: text
+  * username: text <<unique>>
   * erzeugt: timestamp
   * aktualisiert: timestamp
 }

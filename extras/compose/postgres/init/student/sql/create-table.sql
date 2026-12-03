@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS student (
     vorname        TEXT NOT NULL,
     email          TEXT NOT NULL UNIQUE,
                    -- Benutzername in Keycloak
-    username       TEXT NOT NULL,
+    username       TEXT NOT NULL UNIQUE,
     erzeugt        TIMESTAMP NOT NULL,
     aktualisiert   TIMESTAMP NOT NULL
 );
