@@ -1,0 +1,40 @@
+' Schreibender Service (src/student/service/student-write-service.mts)
+@startuml Service schreibend
+
+interface Promise<T>
+
+package student {
+  package validation {
+    class StudentNeu <<type>>
+  }
+
+  package repository {
+    class StudentRepository << entity >>
+  }
+
+  package service #DDDDDD {
+    exception NotFoundError
+    exception UniqueError
+    exception VersionInvalidError
+    exception VersionOutdatedError
+
+    class StudentWriteService << control >> {
+      + async create(studentNeu: StudentNeu): Promise<number>
+      + async update(id: number, daten: unknown, versionHeader: string): Promise<number>
+      + async delete(id: number): Promise<boolean>
+    }
+
+    StudentWriteService .right.> Promise
+    StudentWriteService .down.> StudentNeu
+    StudentWriteService o--> "1" StudentRepository: repository
+
+    StudentWriteService .up.> NotFoundError
+    StudentWriteService .up.> UniqueError
+    StudentWriteService .up.> VersionInvalidError
+    StudentWriteService .up.> VersionOutdatedError
+  }
+}
+
+hide empty members
+
+@enduml
