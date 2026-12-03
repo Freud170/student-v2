@@ -17,7 +17,8 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "sonar": "node scripts/sonar-scanner.mts",
-    "dependency-check": "node scripts/dependency-check.mts"
+    "dependency-check": "node scripts/dependency-check.mts",
+    "asciidoctor": "node scripts/asciidoctor.mts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.6",
@@ -33,6 +34,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@asciidoctor/core": "4.2.1",
     "@stylistic/eslint-plugin": "5.10.0",
     "@tsconfig/node-ts": "23.6.4",
     "@tsconfig/node26": "26.0.1",
@@ -40,6 +42,7 @@
     "@types/k6": "2.3.1",
     "@types/node": "26.6.6",
     "@types/pg": "8.23.1",
+    "asciidoctor-kroki": "2.0.0",
     "dotenv": "18.0.9",
     "drizzle-kit": "1.0.0-rc.5",
     "oxfmt": "0.78.0",
