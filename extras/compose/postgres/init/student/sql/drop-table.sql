@@ -1,5 +1,5 @@
--- Tabellen der Studierenden loeschen, z.B. vor dem Neuladen in der Entwicklung
--- (src/config/dev/db-populate.mts). Reihenfolge wegen der Fremdschluessel:
+-- Tabellen der Studierenden fuer eine manuelle Schema-Neuanlage loeschen.
+-- Zum Neuladen von Testdaten reset-data.sql verwenden. Fremdschluessel beachten:
 -- zuerst die abhaengigen Tabellen, dann student.
 
 SET search_path TO student;

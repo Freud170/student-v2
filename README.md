@@ -138,7 +138,7 @@ Lesen und Health sind öffentlich. Schreibzugriffe benötigen
 | `GET /health/liveness` | 200 unabhängig von externen Diensten |
 | `GET /health/readiness` | DB-Abfrage erfolgreich: 200, sonst 503 |
 | `GET /prometheus` | Öffentliche HTTP- und Node-Metriken |
-| `QUERY /dev/db_populate` | `admin`, nur bei `populate = true`; ersetzt die Studierendentabellen durch CSV-Testdaten |
+| `QUERY /dev/db_populate` | `admin`, nur bei `populate = true`; ersetzt die Studierendendaten atomar durch CSV-Testdaten |
 
 **Suche:** `nachname`, `vorname` und `ort` sind Teiltextsuchen ohne Unterscheidung
 von Groß-/Kleinschreibung. `matrikelnummer`, `email` und `plz` werden exakt
@@ -233,6 +233,11 @@ Pop-Location
 ```
 
 Vitest lädt die CSV-Daten vor und nach den Tests und meldet Testsitzungen ab.
+Der Dev-Reset führt `reset-data.sql` und `copy-csv.sql` in einer gemeinsamen
+Admin-Transaktion aus. `TRUNCATE … RESTART IDENTITY` und alle CSV-Importe werden
+bei einem Fehler zusammen zurückgerollt, einschließlich der Sequenzen.
+Die Tabellen müssen bereits eingerichtet sein; Struktur und Berechtigungen bleiben erhalten.
+
 Bruno-Reihenfolge: **Keycloak → Dev → Health → REST → GraphQL → Security → Abschluss**.
 In der Bruno-App die Collection `extras/bruno/student` öffnen und das App-Zertifikat
 als CA hinterlegen. Nach Einzelanfragen ebenfalls den Ordner `Abschluss` ausführen;
