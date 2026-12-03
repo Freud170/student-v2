@@ -1,0 +1,22 @@
+' Anwendungsfaelle mit den Rollen aus Keycloak; Gast = ohne Token
+@startuml Use Cases
+
+left to right direction
+
+actor Gast
+actor Admin
+actor Student
+
+rectangle student-v2 {
+    Gast --> (Studierende suchen)
+    Admin --> (Studierende suchen)
+    Admin --> (Studierenden anlegen)
+    Admin --> (Studierenden ändern)
+    Admin --> (Studierenden löschen)
+    Admin --> (Testdaten neu laden)
+    Student --> (Studierende suchen)
+    Student --> (Studierenden anlegen)
+    Student --> (Studierenden ändern)
+}
+
+@enduml

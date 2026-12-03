@@ -1,0 +1,65 @@
+' Komponenten des Appservers und die externen Systeme
+@startuml Komponenten
+
+left to right direction
+
+actor RESTClient
+actor GraphQLClient
+
+node "Hono" {
+  [Hono App]
+  [Middleware \nrolesRequired()]
+  [Router / Handler]
+
+  [Yoga Server]
+  [Resolver / Handler]
+
+  [StudentService]
+  [StudentWriteService]
+
+  [StudentRepository]
+}
+
+cloud {
+    [Drizzle]
+}
+
+cloud {
+    [jose]
+}
+
+database "DB student" {
+    [Tabelle \nstudent]
+    [Tabelle \nadresse]
+    [Tabelle \npruefungsleistung]
+}
+
+node {
+    [Keycloak]
+}
+
+RESTClient ~~> [Hono App]
+[Hono App] ..> [Middleware \nrolesRequired()]
+[Middleware \nrolesRequired()] ~~> [jose]
+[Middleware \nrolesRequired()] ..> [Router / Handler]
+[Router / Handler] ..> [StudentService]
+[Router / Handler] ..> [StudentWriteService]
+
+GraphQLClient ~~> [Hono App]
+[Hono App] ..> [Yoga Server]
+[Yoga Server] ..> [Resolver / Handler]
+[Resolver / Handler] ..> [StudentService]
+[Resolver / Handler] ..> [StudentWriteService]
+[Resolver / Handler] ~~> [jose]
+
+[StudentService] ..> [StudentRepository]
+[StudentWriteService] ..> [StudentRepository]
+
+[StudentRepository] ~~> [Drizzle]
+[Drizzle] ~~> [Tabelle \nstudent]
+[Drizzle] ~~> [Tabelle \nadresse]
+[Drizzle] ~~> [Tabelle \npruefungsleistung]
+
+[jose] ~~> [Keycloak]
+
+@enduml

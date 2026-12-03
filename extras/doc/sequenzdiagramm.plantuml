@@ -1,0 +1,23 @@
+' Ablauf von GET /rest/:id durch die Schichten
+@startuml Sequenzdiagramm
+
+actor Gast
+
+boundary "Hono App" as hono
+control "router \n (in student-router)" as studentRouter
+control StudentService
+entity StudentRepository
+database student
+
+Gast -> hono: GET /rest/1
+hono -> studentRouter: router.get('/:id')
+studentRouter -> StudentService: findById(1)
+StudentService -> StudentRepository: findById(1)
+StudentRepository -> student: SELECT [Drizzle]
+student --> StudentRepository: Zeilen
+StudentRepository --> StudentService: Student
+StudentService --> studentRouter: Student
+studentRouter --> hono: toStudentDTO(), ETag
+hono --> Gast: 200 JSON
+
+@enduml
